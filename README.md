@@ -49,10 +49,10 @@ dotnet run --project src/JuLab.Game -c Release -- --assets=hybrid "--archive=$en
 
 ## Eigene Inhalte und Werkzeuge
 
-Das Kartenatelier verarbeitet LVL2 und JSON. Der Generator erzeugt 31 PNGs, 36 WAV-Effekte, einen Musikloop und drei Karten. Die fertigen Daten liegen im Quellpaket. Zum Neuerzeugen Python 3.13 und tools/requirements.txt verwenden.
+Das Kartenatelier verarbeitet LVL2 und JSON. Der Generator erzeugt 31 PNGs, 36 WAV-Effekte, einen Musikloop und drei Karten. Die fertigen Daten liegen im Quellpaket. Zum Neuerzeugen Python 3.12 und tools/requirements.txt verwenden.
 
 ```powershell
-python -m pip install -r tools/requirements.txt
+python -m pip install --only-binary=:all: -r tools/requirements.txt
 python tools/generate_modern_assets.py
 python tools/generate_modern_assets.py --tile-size 128 --out artifacts/hd/modern
 ```
