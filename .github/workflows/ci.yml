@@ -1,0 +1,42 @@
+name: Public asset kit
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Check Git index
+        shell: pwsh
+        run: ./tools/verify_clean_repo.ps1
+      - name: Build Windows release
+        shell: pwsh
+        run: ./tools/build_release.ps1
+      - name: Verify the three bundled levels without an archive
+        shell: pwsh
+        run: |
+          & ./artifacts/JuEngine-win-x64/JuLab.exe --assets=modern --verify=artifacts/check | Write-Output
+          if ($LASTEXITCODE) {exit 1}
+      - name: Build editor
+        run: dotnet build Studio/JuLab.Studio.csproj -c Release --nologo -v quiet
+      - name: Portable tests
+        run: dotnet test AssetTests/JuLab.AssetTests.csproj -c Release --nologo -v minimal --filter "RequiresOriginalAssets!=true"
+      - name: Editor smoke
+        run: dotnet Studio/bin/Release/net9.0-windows/JuLab.Studio.dll --check
+      - name: Rebuild starter assets twice
+        shell: pwsh
+        run: |
+          python -m pip install -r tools/requirements.txt
+          if ($LASTEXITCODE) {exit 1}
+          python tools/generate_modern_assets.py --out "$env:RUNNER_TEMP/first"
+          if ($LASTEXITCODE) {exit 1}
+          python tools/generate_modern_assets.py --out "$env:RUNNER_TEMP/second"
+          if ($LASTEXITCODE) {exit 1}
+          if ((Get-FileHash "$env:RUNNER_TEMP/first/inventory.sha256").Hash -ne (Get-FileHash "$env:RUNNER_TEMP/second/inventory.sha256").Hash) {throw 'Generator mismatch'}
