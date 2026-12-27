@@ -112,8 +112,32 @@ internal sealed partial class GameWindow
             Assert(game.S.Ammo[2]==0&&protagonist.Clip.Id==55&&selected==0,"Zeitbombe und automatischer Wechsel");
             Shot("Zeitbombe");
             Tap(Keys.Space);Elapse(50);Elapse(90);
-            Assert(game.S.Ammo[0]==7&&protagonist.Clip.Id==14,"Granatenwurf");
+            Assert(game.S.Grenades==null&&game.S.Ammo[0]==8,"Belegtes Abwurffeld blockiert");
+            OpenRoom();MoveTwo();
+            Tap(Keys.Space);Elapse(55);Elapse(90);
+            Assert(game.S.Ammo[0]==8&&game.S.Grenades is {Busy:true,Clip.Id:14},"Ausholen ohne Verbrauch");
             Shot("Wurf");
+            Tap(Keys.Escape);var throwSnapshot=Verification.Hash(game.S);Elapse(240);
+            Assert(throwSnapshot==Verification.Hash(game.S),"Pause hält Granatenuhr");
+            Tap(Keys.Escape);
+            Elapse(340);
+            Assert(game.S.Ammo[0]==8&&game.S.Grenades is {Busy:true,Clip.Id:18},"Zweite Wurfphase");
+            Elapse(300);
+            Assert(game.S.Ammo[0]==7&&game.S.Grenades is {Busy:false,Rounds.Count:1}&&badges[0].Remaining>0,"Abwurf und Bestandsimpuls");
+            Elapse(600);
+            Assert(game.S.Ammo[0]==7&&game.S.Grenades!.Rounds.Count==1,"Kein Selbstzünder");
+            OpenRoom();MoveTwo();
+            game.S.Ground[game.S.Hero+1+game.Width]=255;
+            game.S.Ground[game.S.Hero+1+2*game.Width]=0;
+            Tap(Keys.Space);Elapse(850);
+            Assert(game.S.Grenades is {Rounds.Count:1}&&game.S.Grenades.Rounds[0].Falling,"Granate fällt");
+            Shot("Fall");
+            Elapse(235);
+            Assert(game.S.Grenades!.Effects.Any(e=>e.Center),"Aufschlag und Zentrum");
+            Shot("Einschlag");
+            Elapse(215);
+            Assert(game.S.Grenades.Effects.Any(e=>!e.Center),"Explosion erreicht Nachbarn");
+            Shot("Druckring");
             OpenRoom(12);Tap(Keys.Right);Elapse(120);Elapse(50);
             Assert(game.S.Shield>0&&protagonist.Clip.Id==25&&shieldPulse==950,"Cola und Schutzanzeige");
             Shot("Cola");
@@ -122,7 +146,7 @@ internal sealed partial class GameWindow
             Shot("Schieben");
             Home();
         }
-        Assert(audio.Count==38,"Tonquellen geladen");
+        Assert(audio.Count==(kit.Original?45:38),"Tonquellen geladen");
         var sample=new byte[8820];
         foreach(string key in new[]{"menu","level","gem","blast","win","lost"}){
             audio.Play(key);

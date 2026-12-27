@@ -1,6 +1,6 @@
 namespace JuEngine.Core;
 
-// Presentation-only clocks. They never advance the map or consume gameplay randomness.
+// Numeric operations shared by independent clocks. Callers own their random state.
 internal static class FrameMath
 {
     // Round one intermediate result toward zero, including negative scroll.

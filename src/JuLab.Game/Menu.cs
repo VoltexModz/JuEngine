@@ -100,7 +100,7 @@ internal sealed partial class GameWindow
         if(Sheet("scout") is Bitmap scout)g.DrawImage(scout,774,407+2*drift,130,130);
         Haze(g,"aura",696,132,165);
         Sprite(g,"gem",t,0,new(659,90-6*drift,76,76),31);
-        Label(g,"JU LAB   /   0.8.2     ·     "+kit.Mode.ToString().ToUpperInvariant(),65,662,14,Muted,true);
+        Label(g,"JU LAB   /   0.8.3     ·     "+kit.Mode.ToString().ToUpperInvariant(),65,662,14,Muted,true);
     }
     void Popup(Graphics g){
         var v=game;

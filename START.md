@@ -1,8 +1,10 @@
-# JuEngine 0.8.2 für Windows x64
+# JuEngine für Windows x64 · Beetle Ju
 
 Das Release vollständig entpacken und JuLab.exe doppelt anklicken. Die mitgelieferte .NET-Laufzeit genügt. Die Grafiken, Klänge und Karten müssen neben der EXE im Ordner assets bleiben.
 
-## Mit eigener STG spielen
+## Mit eigener Kopie von Beetle Ju spielen
+
+Für Original und Hybrid brauchst du eine eigene, rechtmäßig erworbene Ausgabe von *Beetle Ju* mit kompatibler STG-Datei. Diese Spieldaten sind im Download nicht enthalten.
 
 Ziehe deine unveränderte **BeetleJu.stg** auf **JuLab.exe** oder in das offene Spiel. Für den automatischen Start kannst du sie auch unter `assets/original/BeetleJu.stg` oder neben der EXE ablegen. Du musst das Archiv weder entpacken noch umbenennen, wenn du es auf die Anwendung ziehst. Beim Wechsel im Fenster merkt sich JuEngine den lokalen Dateipfad. Eine gespeicherte Moduswahl kannst du mit F2 ändern.
 
@@ -10,9 +12,11 @@ Wähle im Archivmenü **Spiel starten**, dann mit den Pfeiltasten die Karte und 
 
 Ohne Archiv startet **Modern** mit drei eigenen Höhlen. **Original** liest Grafiken, Klänge und 36 Karten aus deinem Archiv. **Hybrid** bietet diese Karten zusammen mit drei neuen Karten im modernen Stil. Für einen festen Startmodus verwende `--assets=original`, `--assets=hybrid` oder `--assets=modern`. Mit `--archive="D:\Spiele\BeetleJu.stg"` kannst du einen Dateipfad angeben.
 
-## Neu in 0.8.2
+## Ausrüstung und Kamera
 
 Im Originalmodus startet jede Karte mit acht Granaten. Spray und Zeitbomben musst du zuerst einsammeln. Die Tasten 1 bis 3 wählen einen gefüllten Platz. Beim Loslassen von Enter wird zur nächsten verfügbaren Waffe gewechselt. Leere Plätze werden übersprungen. Der Bohrer auf 4 bleibt eine JuEngine-Erweiterung.
+
+**Granaten im Originalmodus**  Wähle mit 1 die Granaten und drücke die Leertaste in Blickrichtung auf ein freies oder grabbares Nachbarfeld. Warte den Abwurf ab. Erst dann sinkt der Vorrat. Auf ebenem Boden bleibt die Granate liegen und du kannst sie wieder einsammeln. Am Rand kann sie abrollen und fallen. Der Aufschlag löst zuerst das Zentrum und danach die acht Nachbarfelder aus. Geh vor dem Aufschlag auf Abstand.
 
 Die Kamera bewegt sich erst, wenn der Käfer den mittleren Bereich verlässt. Das Bild zieht dann nach. Esc hält die Kamera und die Spieleranimation an. Der Originalmodus liest Lauf-, Dreh-, Schiebe- und Ausrüstungsbilder direkt aus deinem Archiv.
 
@@ -20,9 +24,15 @@ Die Kamera bewegt sich erst, wenn der Käfer den mittleren Bereich verlässt. Da
 
 - Gegner besiegen und Energie behalten. Schätze erhöhen die Punktzahl, Cola schützt zeitweise.
 - Pfeile oder WASD bewegen und graben. Mit Richtung und Leertaste das gewählte Werkzeug einsetzen.
-- 1 wirft eine Granate, 2 setzt das Spray ein, 3 legt eine Zeitbombe. Abstand von Explosionen halten.
+- Mit 1 die Granate, mit 2 das Spray und mit 3 die Zeitbombe auswählen. Zum Einsetzen Richtung und Leertaste drücken. Abstand von Explosionen halten.
 - 4 aktiviert den wiederaufladbaren Bohrer. Er trifft ein Nachbarfeld und kann innere Wände, Felsen oder Gegner entfernen. Er verbraucht keine Munition.
 - Esc oder P pausiert, R startet neu, F11 schaltet die Anzeige um. Bild auf und Bild ab blättern in der Levelauswahl.
 - Erfolge, Bestzeiten und Optionen liegen je Modus unter %LOCALAPPDATA%/JuEngine/0.8. Fortsetzen startet am Levelanfang. Die Testläufe im Editor zählen nicht für die Bestenliste.
 
 Die Physik, Gegnerbewegungen, Balance und Zeitmessung gehören zur neuen öffentlichen Simulation. Sie weichen vom historischen Spiel und der bisherigen lokalen Referenz ab.
+
+## Herkunft und Lizenz
+
+JuEngine ist ein unabhängiges Fanprojekt ohne Verbindung zu OXXO Media oder den damaligen Herausgebern von *Beetle Ju*. Den passenden Quellcode findest du beim [jeweiligen GitHub-Release](https://github.com/VoltexModz/JuEngine/releases).
+
+Copyright © 2026 VoltexModz. Für den eigenen Code und die mitgelieferten Inhalte in `assets/modern/` gilt die [GNU GPL, ausschließlich Version 3](LICENSE) (`GPL-3.0-only`). Deine eigenen Spieldateien sind davon ausgenommen. Die Lizenzen der Drittanbieter stehen in [THIRD_PARTY.md](THIRD_PARTY.md) und im Ordner `licenses`.

@@ -39,10 +39,6 @@ internal sealed partial class GameWindow
                     if(cue=="drink")shieldPulse=1000;
                     break;
                 case "push":pushing=true;break;
-                case "blast":
-                    double angle=VisualDraw()*.0001916503970278427f;
-                    camera.Impulse((float)(.5*Math.Sin(angle)),(float)(.5*Math.Cos(angle)));
-                    break;
             }
         }
         if(s.Ammo[0]!=inventory.A)badges[0].Pulse(VisualDraw());
@@ -61,6 +57,19 @@ internal sealed partial class GameWindow
         var p=Interpolate(game.S.Hero,0,carry/(double)Cavern.TurnMs);
         camera.Follow(elapsed,p.X+40,p.Y+40);
         protagonist.Step(elapsed);
+        var s=game.S;
+        if(!Ended&&s.Grenades is {} clock){
+            int before=game.Events.Count,health=s.Health,ammo=s.Ammo[0];
+            bool casting=clock.Busy;
+            game.AdvanceWeapons(elapsed);
+            if(casting&&!clock.Busy){
+                selected=s.Tool;
+                protagonist.Reset(s.Facing,Unsupported(s,s.Hero));
+            }
+            if(ammo!=s.Ammo[0])badges[0].Pulse(VisualDraw());
+            PlayEvents(before);
+            if(Ended||s.Health!=health)FinishStep(health);
+        }
         foreach(var badge in badges)badge.Step(elapsed);
         shieldPulse=Math.Max(0,shieldPulse-elapsed);
         visualTime=(int)((visualTime+(long)elapsed)%1000000000);
@@ -103,7 +112,7 @@ internal sealed partial class GameWindow
         kit.Stamp(g,"Player",310,0,0);
         g.Restore(state);
         Pill(g,new(448,401,147,41),Color.FromArgb(232,75,35,16),12);
-        Label(g,"JuEngine  0.8.2",521,410,15,Gold,true,true);
+        Label(g,"JuEngine  0.8.3",521,410,15,Gold,true,true);
         Panel(6);Panel(7);
         string hint=focus switch{
             4=>"Karten bauen und testen",11=>"Ergebnisse und Bestzeiten",13=>"Steuerung und Spielhilfe",
@@ -189,10 +198,18 @@ internal sealed partial class GameWindow
             }
             if(pass==0)continue;
             int id=s.Item[i];
-            if(id<0)continue;
+            if(id<0||id==40&&s.Grenades?.Occupies(i)==true)continue;
             var p=Location(i,id);
             kit.DrawObject(g,id,time,s.Heading[i],p.X-cx,p.Y-cy,s.Rolling[i]);
             if(s.Fuse[i]>0)kit.Digits(g,s.Fuse[i],p.X-cx+30,p.Y-cy+17,1);
+        }
+        if(s.Grenades is {} clock){
+            foreach(var bomb in clock.Rounds){
+                if(bomb.Cell<0)continue;
+                int x=bomb.Cell%s.Width*80-cx+bomb.OffsetX(s.Width)/4;
+                int y=bomb.Cell/s.Width*80-cy+bomb.OffsetY(s.Width)/4;
+                kit.Stamp(g,"ObjBombs",bomb.Image,x,y);
+            }
         }
         if(s.Shield>0){
             using var ring=new Pen(Color.FromArgb(188,152,243,255),3f);
@@ -200,9 +217,16 @@ internal sealed partial class GameWindow
         }
         if(s.Stun==0||time%4!=0){
             int pose=preview?new PlayerClip(s.Facing,Unsupported(s,s.Hero)).Pose(0):protagonist.Image;
+            if(s.Grenades is {Busy:true} cast)pose=cast.Clip.Pose((int)cast.Phase);
             kit.Stamp(g,"Player",pose,player.X-cx,player.Y-cy);
         }
         if(preview)return;
+        if(s.Grenades is {} action){
+            foreach(var wave in action.Effects){
+                int x=wave.Cell%s.Width*80-cx,y=wave.Cell/s.Width*80-cy;
+                kit.Stamp(g,"Explosion",(int)wave.Phase,x,y);
+            }
+        }
         foreach(var flash in flashes){
             var p=Location(flash.Key,-1);
             kit.Stamp(g,"Explosion",Math.Min(15,(s.Turn-flash.Value)*4+(int)(blend*3)),p.X-cx,p.Y-cy);

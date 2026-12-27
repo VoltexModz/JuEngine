@@ -62,7 +62,7 @@ try {
         $leaf=[IO.Path]::GetFileName($path)
         if ($path -match '(^|/)(assets/original|rea|abgleich-[^/]*|messung|bin|obj|[^/]*\.rep|decomp[^/]*|exports|dumps?)(/|$)' -or
             $path -match '(beetle.?ju|ghidra|spritecell|spriteplayer|sprit[e]?monster|start[0-9]{2}|\.stg|\.dmo|\.sav|\.dll|\.exe|\.pak|\.dat|\.gpr|\.raw|\.dmp|\.bin|\.zip|\.pdb|tabellen\.json)' -or $names.Contains($leaf)) {throw "Blocked path: $path"}
-        if ($path -cnotmatch '^(?:\.github/workflows/ci\.yml|\.gitignore|\.gitattributes|(?:README|START|THIRD_PARTY)\.md|JuEngine\.sln|tools/(?:build_release\.ps1|generate_modern_assets\.py|verify_clean_repo\.ps1|requirements\.txt|start_local\.ps1)|(?:AssetKit|AssetTests|Studio|src/JuLab\.Game|src/JuEngine\.Core)/[A-Za-z0-9_.]+\.(?:cs|csproj)|assets/modern/(?:manifest\.json|inventory\.sha256|sprites/[a-z0-9_-]+\.png|audio/[a-z0-9_-]+\.wav|campaigns/modern0[123]\.lvl2))$') {throw "Outside public package: $path"}
+        if ($path -cnotmatch '^(?:\.github/workflows/ci\.yml|\.gitignore|\.gitattributes|LICENSE|(?:README|START|THIRD_PARTY)\.md|JuEngine\.sln|tools/(?:build_release\.ps1|generate_modern_assets\.py|verify_clean_repo\.ps1|requirements\.txt|start_local\.ps1)|(?:AssetKit|AssetTests|Studio|src/JuLab\.Game|src/JuEngine\.Core)/[A-Za-z0-9_.]+\.(?:cs|csproj)|assets/modern/(?:manifest\.json|inventory\.sha256|sprites/[a-z0-9_-]+\.png|audio/[a-z0-9_-]+\.wav|campaigns/modern0[123]\.lvl2))$') {throw "Outside public package: $path"}
         if ($blobs.ContainsKey($path)) {throw 'Case collision'}
         $data=Read-IndexBlob $object
         $digest=Get-BlobHash $data

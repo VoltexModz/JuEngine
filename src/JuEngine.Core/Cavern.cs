@@ -13,6 +13,8 @@ public sealed class State
     public byte[] Ground=[];
     public int[] Item=[];
     public bool[] Rolling=[];
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public GrenadeClock? Grenades;
     public State(){}
     public State(LevelDocument stage){
         Width=stage.Width;Height=stage.Height;
@@ -58,6 +60,8 @@ public sealed class Cavern
     // x86: 0x0041B640 / 0x004120E0. The archive campaign starts with
     // eight grenades. Stock pickups and empty-slot handling vary by ruleset.
     readonly bool originalStock;
+    readonly GrenadeSystem? grenades;
+    public bool DelayedGrenades=>grenades!=null;
     public Cavern(LevelDocument map,bool originalStock=false):this(new State(map),originalStock){
         if(originalStock)S.Ammo=[8,0,0];
     }
@@ -81,7 +85,7 @@ public sealed class Cavern
         S.Tool=slot;
         Cue("switch",Player);
     }
-    void AutoSelect(){
+    internal void AutoSelect(){
         if(originalStock&&S.Tool<3&&S.Ammo[S.Tool]==0)Select(SelectStock(S.Tool,-1,S.Ammo));
     }
     void Collect(int slot,int amount){
@@ -91,8 +95,18 @@ public sealed class Cavern
     public Cavern(State state,bool originalStock=false){
         this.originalStock=originalStock;
         S=state;
+        if(originalStock)grenades=new(this);
         Green=S.Item.Count(x=>x==10);Blue=S.Item.Count(x=>x==11);
         moved=new bool[S.Item.Length];
+    }
+    // 0x0040E215: creation rolls a frame period even for a stationary rock.
+    // Moving an existing rock does not create another actor.
+    public int? PlaceRock(int cell){
+        if(!originalStock||(uint)cell>=S.Item.Length||cell==Player||S.Item[cell]!=-1||S.Ground[cell]<97)return null;
+        S.Item[cell]=6;
+        S.Rolling[cell]=false;
+        var clock=S.Grenades??=GrenadeClock.Standing();
+        return 75+clock.Range(25);
     }
     public static bool Earth(int t)=>t is >=2 and <=14;
     public static bool Rock(int type)=>type is 6 or 17 or 27 or 38;
@@ -103,13 +117,14 @@ public sealed class Cavern
     };
     public bool Blocked(int p)=>p<0||(S.Ground[p]!=255&&!Earth(S.Ground[p]))||Rock(S.Item[p]);
     bool Empty(int p)=>p>=0&&p!=Player&&S.Item[p]==-1&&S.Ground[p]==255;
-    void Cue(string name,int p,bool fx=false)=>Events.Add(new(name,p,fx));
+    internal void Cue(string name,int p,bool fx=false)=>Events.Add(new(name,p,fx));
     void Hit(int amount){
         if(S.Shield>0||S.Stun>0)return;
         S.Health=Math.Max(0,S.Health-amount);S.Stun=11;Cue("hurt",Player);
     }
-    void Remove(int p){
+    internal void Remove(int p){
         int item=S.Item[p];
+        if(item==40&&grenades?.Take(p,true)==true)return;
         if(Enemy(item)){
             if(item==10)Green--;else Blue--;
             S.Score+=item==10?20:30;
@@ -123,7 +138,7 @@ public sealed class Cavern
         S.Ground[p]=255;
         if(S.Item[p] is not (15 or 18 or 24))Remove(p);
     }
-    void Detonate(){
+    internal void Detonate(){
         while(charges.TryDequeue(out int c)){
             Cue("blast",c,true);
             for(int y=Math.Max(0,c/Width-1);y<=Math.Min(Height-1,c/Width+1);y++)
@@ -141,7 +156,8 @@ public sealed class Cavern
             if(S.Recharge>0)return;
             S.Recharge=3;Break(p);Cue("impact",p,true);return;
         }
-        if(S.Ammo[S.Tool]<1){Cue("error",Player);return;}
+        if(S.Ammo[S.Tool]<1){Cue(originalStock&&S.Tool==0?"empty":"error",Player);return;}
+        if(S.Tool==0&&grenades!=null){grenades.WindUp(p);return;}
         if(S.Tool==2){
             if(!Empty(p)){Cue("error",Player);return;}
             S.Ammo[2]--;S.Item[p]=26;S.Fuse[p]=19;Cue("tick",p);return;
@@ -171,6 +187,10 @@ public sealed class Cavern
         if(Blocked(p))return;
         if(Enemy(kind)){Hit(9);return;}
         if(kind==26&&S.Fuse[p]>0)return;
+        // x86: 0x00411AA4. Reclaim a thrown grenade without scoring a pickup.
+        if(kind==40&&grenades?.Take(p,false)==true){
+            S.Hero=p;Collect(0,1);Cue("pickup",p);return;
+        }
         S.Hero=p;
         if(Earth(S.Ground[p])){S.Ground[p]=255;Cue("dig",p);}
         else if(S.Turn%2==0)Cue("step",p);
@@ -203,6 +223,7 @@ public sealed class Cavern
             if(S.Rolling[p]){
                 if(Enemy(S.Item[q]))Remove(q);
                 if(q==Player){Hit(22);Remove(p);Cue("rock",q);continue;}
+                if(S.Item[q]==40&&grenades?.Take(q,true)==true){S.Rolling[p]=false;continue;}
                 if(S.Item[q]==13){Remove(q);Remove(p);continue;}
             }
             if(Empty(q)){
@@ -233,12 +254,24 @@ public sealed class Cavern
         }
     }
     public void Advance(Command input){
+        BeginTurn(input);
+        AdvanceWeapons(TurnMs);
+    }
+    // A window calls BeginTurn once and feeds the same interval in smaller slices.
+    public void AdvanceWeapons(int elapsed){
+        if(elapsed<0||elapsed>TurnMs)throw new ArgumentOutOfRangeException(nameof(elapsed));
+        if(grenades==null||Won||Over)return;
+        grenades.Elapse(elapsed);
+        if(Won||Over)Cue(Won?"win":"lost",Player);
+    }
+    public void BeginTurn(Command input){
         Events.Clear();
         if(Won||Over)return;
         S.Turn++;
         if(S.Recharge>0)S.Recharge--;
         if(S.Stun>0)S.Stun--;
         if(S.Shield>0)S.Shield--;
+        if(S.Grenades is {Busy:true})input=new Command();
         if(input.Direction is >=0 and <4)S.Facing=input.Direction;
         if(input.Slot is >=0 and <4)Select(originalStock?SelectStock(S.Tool,input.Slot,S.Ammo):input.Slot);
         for(int i=0;i<S.Fuse.Length;i++)if(S.Fuse[i]>0&&--S.Fuse[i]==0)Remove(i);

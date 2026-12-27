@@ -32,6 +32,12 @@ internal sealed class Soundstage : IWaveProvider,IDisposable
             ["exit"]="LvlOut",["door"]="DoorUp",["insect"]="Monster1Amb2",["torch"]="AmbTorch01",
             ["warning"]="MenuWarn",["time"]="BonusTimeIn",["spore"]="BioNew",["fizz"]="PlayerColaAmb01",["wings"]="Monster1Amb1"
         };
+        if(kit.Original){
+            files["blast2"]="BombExplode2";files["blast3"]="BombExplode3";
+            files["roll2"]="Push0_02";files["roll3"]="Push0_03";
+            files["empty"]="PlayerBombDropNo";files["cough"]="PlayerCryCoughSmall";
+            files["protected"]="PlayerColaStrike";
+        }
         foreach(var (name,original) in files){
             var bytes=kit.Sound(name,original,name is "menu" or "level");
             if(bytes==null)throw new InvalidDataException("Ton fehlt: "+name);

@@ -182,6 +182,7 @@ internal sealed partial class GameWindow:Form
                 int slice=(int)Math.Min(Cavern.TurnMs-carry,elapsed);
                 carry+=slice;elapsed-=slice;
                 if(kit.Original)Present(slice);
+                if(Ended)break;
                 if(carry<Cavern.TurnMs)break;
                 int mask=InputMask();
                 Advance(new(queuedDir>=0?queuedDir:Facing(mask),queuedFire||(mask&16)!=0,selected));
@@ -195,7 +196,7 @@ internal sealed partial class GameWindow:Form
         int from=s.Hero;int oldHealth=s.Health,oldShield=s.Shield;
         var prior=(int[])s.Item.Clone();
         var inventory=(s.Ammo[0],s.Ammo[1],s.Ammo[2]);
-        game.Advance(cmd);if(kit.Original)selected=s.Tool;runTicks=s.Turn*Cavern.TurnMs/10;
+        game.BeginTurn(cmd);if(kit.Original)selected=s.Tool;runTicks=s.Turn*Cavern.TurnMs/10;
         motion.Clear();
         if(from!=s.Hero&&Math.Abs(from%s.Width-s.Hero%s.Width)+Math.Abs(from/s.Width-s.Hero/s.Width)==1)
             motion[s.Hero]=(from,0);
@@ -209,14 +210,28 @@ internal sealed partial class GameWindow:Form
         }
         if(kit.Original)AnimateAction(from,inventory);
         foreach(var k in flashes.Where(e=>s.Turn-e.Value>2).Select(e=>e.Key).ToList())flashes.Remove(k);
-        foreach(var e in game.Events){
+        PlayEvents(0);
+        if(s.Turn%73==0)audio.Play((s.Turn/73%4) switch{0=>"drop",1=>"wings",2=>"insect",_=>"torch"},s.Turn%3==0?.48f:-.36f);
+        if(oldShield>0&&s.Shield==0)audio.Play("time");
+        FinishStep(oldHealth);
+    }
+
+    void PlayEvents(int first){
+        var s=game.S;
+        for(int i=first;i<game.Events.Count;i++){
+            var e=game.Events[i];
+            if(kit.Original&&(e.Sound is "blast" or "blast2" or "blast3")){
+                double angle=VisualDraw()*(Math.Tau/32768);
+                camera.Impulse((float)(.5*Math.Sin(angle)),(float)(.5*Math.Cos(angle)));
+            }
             float pan=Math.Clamp((e.At%s.Width-s.Hero%s.Width)/9f,-.85f,.85f);
             audio.Play(e.Sound,pan);
             if(e.Blast)flashes[e.At]=s.Turn;
         }
-        if(s.Turn%73==0)audio.Play((s.Turn/73%4) switch{0=>"drop",1=>"wings",2=>"insect",_=>"torch"},s.Turn%3==0?.48f:-.36f);
-        if(s.Health<=20&&s.Health>0&&oldHealth>20)audio.Play("warning");
-        if(oldShield>0&&s.Shield==0)audio.Play("time");
+    }
+
+    void FinishStep(int oldHealth){
+        if(game.S.Health<=20&&game.S.Health>0&&oldHealth>20)audio.Play("warning");
         if(game.Won)audio.Play("exit");
         Record();
     }

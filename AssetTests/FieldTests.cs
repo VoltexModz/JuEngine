@@ -150,6 +150,11 @@ public sealed class FieldTests
     public void LastRoundSelectsNextStockedWeapon(int slot){
         var c=Room();c.S.Ammo=[1,1,1];
         c.Advance(new(2,true,slot));
+        if(slot==0){
+            Assert.Equal(1,c.S.Ammo[0]);
+            Assert.Equal(0,c.S.Tool);
+            for(int i=0;i<7&&c.S.Ammo[0]>0;i++)c.Advance(new());
+        }
         Assert.Equal(0,c.S.Ammo[slot]);
         Assert.Equal((slot+1)%3,c.S.Tool);
     }

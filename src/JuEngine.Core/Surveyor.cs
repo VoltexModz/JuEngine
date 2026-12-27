@@ -8,6 +8,18 @@ public sealed class Surveyor
     public Command Input(Cavern board){
         var s=board.S;
         int p=board.Player;
+        if(s.Grenades is {Busy:true})return new();
+        // A release travels down from the adjacent cell. A level shot is not a hit.
+        if(board.DelayedGrenades&&s.Ammo[0]>0){
+            for(int d=0;d<=2;d+=2){
+                int q=board.Next(p,d);
+                if(q<0||s.Ground[q]!=255||s.Item[q]!=-1)continue;
+                int below=board.Next(q,3);
+                if(below<0||s.Ground[below]!=255||s.Item[below]!=-1)continue;
+                while(below>=0&&s.Ground[below]==255&&s.Item[below]<0)below=board.Next(below,3);
+                if(below>=0&&Cavern.Enemy(s.Item[below])&&below/board.Width-p/board.Width>=3)return new(d,true,0);
+            }
+        }
         // Leave the swarm before its next attack instead of trading hits on recharge.
         bool imminent=(s.Turn+1)%4==0&&s.Stun<=1&&s.Shield<=1;
         int Near(int cell){
@@ -16,7 +28,7 @@ public sealed class Surveyor
             return count;
         }
         int close=Near(p);
-        if(close>=2&&s.Ammo[0]>0&&(s.Stun>1||s.Shield>1)){
+        if(!board.DelayedGrenades&&close>=2&&s.Ammo[0]>0&&(s.Stun>1||s.Shield>1)){
             int best=0,aim=-1;
             for(int j=0;j<4;j++){
                 int cell=board.Next(p,j);if(cell<0||!Cavern.Enemy(s.Item[cell]))continue;
@@ -41,7 +53,7 @@ public sealed class Surveyor
             if(Cavern.Enemy(s.Item[q])){
                 if(s.Recharge==0)return new(d,true,3);
                 if(s.Ammo[1]>0)return new(d,true,1);
-                if(s.Stun>0&&s.Ammo[0]>0)return new(d,true,0);
+                if(!board.DelayedGrenades&&s.Stun>0&&s.Ammo[0]>0)return new(d,true,0);
                 return new(-1);
             }
         }
@@ -52,7 +64,7 @@ public sealed class Surveyor
                 if(board.Blocked(q))break;
                 if(Cavern.Enemy(s.Item[q])){
                     if(s.Ammo[1]>0&&dist<=3)return new(d,true,1);
-                    if(dist<=3&&s.Ammo[0]>0&&board.S.Item[board.Next(p,d)]==-1&&s.Ground[board.Next(p,d)]==255)return new(d,true,0);
+                    if(!board.DelayedGrenades&&dist<=3&&s.Ammo[0]>0&&board.S.Item[board.Next(p,d)]==-1&&s.Ground[board.Next(p,d)]==255)return new(d,true,0);
                 }
             }
         }
