@@ -117,6 +117,7 @@ internal sealed class SpraySystem(Cavern board)
         jet.Phase=PlayerTrack.Progress(jet.Phase,dt,jet.Period);
         if(jet.State==1){
             board.SprayImpact(jet.Cell);
+            Random.Draw(); // retire the projectile after its impact callback
             jet.Cell=-1;
             return;
         }

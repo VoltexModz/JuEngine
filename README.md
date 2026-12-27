@@ -52,6 +52,10 @@ Sammle Spray ein und wähle es mit **2**. Blicke nach links oder rechts und drü
 
 Zeitbomben legst du mit 3 und der Leertaste auf deinem Feld ab. Sie können beim Aufprall oder durch eine Druckwelle vorzeitig zünden. Spray, Granaten und Zeitbomben laufen im Originalmodus in 10-ms-Schritten. Der übrige Spielzug dauert weiterhin 120 ms. Beim Ausholen wird das Nachbarfeld geprüft. Erst beim Abwurf sinkt der Vorrat. Auf ebenem Boden kannst du die Granate wieder aufnehmen. Beim Aufschlag trifft zuerst das Zentrum, danach folgen die Nachbarfelder. Die Spielgeschwindigkeit, die Auslösung der Animationen, die Flugbahnen und die Wirkung von Boni können vom historischen Spiel abweichen. Modern und Hybrid verwenden weiterhin das bisherige Inventar.
 
+### Explosionen und Kettenreaktionen
+
+Eine normale Explosion trifft zuerst das Zentrum, dann die acht Nachbarfelder im Uhrzeigersinn ab links. Stahl hält stand. Minen, ruhende Flaschen und liegende Granaten können weitere Explosionen auslösen. Eine Zeitbombe zündet verzögert. Zwei Explosionen können den Spieler zweimal treffen. Für einen besiegten Gegner gibt es nur einmal Punkte.
+
 ## Build und Tests
 
 Windows x64, .NET 9 SDK und beim ersten Restore Zugriff auf NuGet. Im Wurzelverzeichnis in PowerShell ausführen.

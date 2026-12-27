@@ -180,6 +180,29 @@ internal sealed partial class GameWindow
             Elapse(215);
             Assert(game.S.Grenades.Effects.Any(e=>!e.Center),"Explosion erreicht Nachbarn");
             Shot("Druckring");
+            // Fire at a mine beside a bottle and another mine in a supported corridor.
+            LoadMap(new LevelDocument(20,12,cells,[new(0,6,6),new(23,7,6),new(13,10,6),
+                new(5,11,6),new(13,12,6),new(10,17,6)]));
+            Tap(Keys.Right);Elapse(120);Elapse(50);
+            Tap(Keys.D2);Tap(Keys.Space);
+            int lane=6*20;
+            bool HasCenter(int x)=>game.S.Grenades?.Effects.Any(n=>n.Center&&n.Cell==lane+x)==true;
+            for(int t=0;t<160&&!HasCenter(9);t++)Elapse(10);
+            Assert(HasCenter(9)&&game.S.Item[lane+10]==13,"Erstes Zentrum vor der Mine");
+            var snapshot=Verification.Hash(game.S);
+            Tap(Keys.Escape);Elapse(360);
+            Assert(snapshot==Verification.Hash(game.S),"Pause erhält die Kette");
+            Tap(Keys.Escape);
+            for(int x=10;x<=12;x++){
+                for(int t=0;t<40&&!HasCenter(x);t++)Elapse(10);
+                Assert(HasCenter(x)&&game.S.Item[lane+x]==-1,"Kettenzentrum "+x);
+                Assert(game.S.Grenades!.Effects.Any(n=>!n.Center&&n.Cell==lane+x),"Ring und Zentrum "+x);
+                if(x<12)Assert(game.S.Item[lane+x+1]>=0,"Folgezelle bleibt bis Kontakt erhalten "+x);
+                if(x==10)Shot("Kettenstart");
+                if(x==12)Shot("Kettenende");
+            }
+            Elapse(700);
+            Assert(game.S.Grenades!.Effects.Count==0&&game.S.Health==100,"Kette ohne Restwirkung");
             OpenRoom(12);Tap(Keys.Right);Elapse(120);Elapse(50);
             Assert(game.S.Shield>0&&protagonist.Clip.Id==25&&shieldPulse==950,"Cola und Schutzanzeige");
             Shot("Cola");
@@ -188,7 +211,7 @@ internal sealed partial class GameWindow
             Shot("Schieben");
             Home();
         }
-        Assert(audio.Count==(kit.Original?53:38),"Tonquellen geladen");
+        Assert(audio.Count==(kit.Original?63:38),"Tonquellen geladen");
         var sample=new byte[8820];
         foreach(string key in new[]{"menu","level","gem","blast","win","lost"}){
             audio.Play(key);

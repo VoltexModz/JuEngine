@@ -117,7 +117,7 @@ internal sealed partial class GameWindow
         kit.Stamp(g,"Player",310,0,0);
         g.Restore(state);
         Pill(g,new(448,401,147,41),Color.FromArgb(232,75,35,16),12);
-        Label(g,"JuEngine  0.8.5",521,410,15,Gold,true,true);
+        Label(g,"JuEngine  0.8.6",521,410,15,Gold,true,true);
         Panel(6);Panel(7);
         string hint=focus switch{
             4=>"Karten bauen und testen",11=>"Ergebnisse und Bestzeiten",13=>"Steuerung und Spielhilfe",

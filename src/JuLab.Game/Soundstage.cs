@@ -40,6 +40,12 @@ internal sealed class Soundstage : IWaveProvider,IDisposable
             files["timerA"]="BBombTick1";files["timerB"]="BBombTick2";
             files["bigBlast"]="BBombExplode";
             files["spray"]="FBallFire";
+            files["defeat2"]="Monster1Death2";files["defeat3"]="Monster1Death3";
+            files["mineHit"]="MineStrike";files["bottleHit"]="BottleStrike";
+            for(int i=1;i<=3;i++){
+                files["blueDeath"+i]="Monster2Death"+i;
+                files["gemBreak"+i]="TreasureDiamondBreak0"+i;
+            }
             for(int i=1;i<=4;i++)files["fly"+i]="PlayerFly0"+i;
         }
         foreach(var (name,original) in files){

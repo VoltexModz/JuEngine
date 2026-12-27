@@ -106,6 +106,13 @@ internal sealed class TimeBombSystem(Cavern board)
         if(c.ActorPhase>=5){c.ActorPhase=0;Fly(Random.Draw());}
     }
 
+    internal void ArmAt(int cell){
+        var c=Field.Bombs??=new();
+        var charge=new BombNode{Cell=cell,From=cell,Fuse=10000};
+        c.Nodes.Add(charge);
+        Arm(charge);
+    }
+
     internal bool Trigger(int p){
         if(Field.Bombs==null)return false;
         bool found=false;
@@ -195,7 +202,7 @@ internal sealed class TimeBombSystem(Cavern board)
         var c=Clock;
         if(c.Pressure.Length==0)c.Pressure=new int[Field.Item.Length];
         int pressure=strength*512;
-        if(pressure>c.Pressure[p]&&Field.Ground[p] is not (0 or 68)){
+        if(pressure>c.Pressure[p]&&!ExplosionSystem.Steel(Field.Ground[p])){
             c.Pressure[p]=pressure;
             c.Residual=Math.Max(c.Residual,pressure);
             int resistance=0;
@@ -204,12 +211,17 @@ internal sealed class TimeBombSystem(Cavern board)
                 Random.Particles(15+Random.Range(15),9);
                 Field.Ground[p]=255;
             }
-            if(Field.Hero==p||Field.Item[p]>=0)resistance=7;
+            if(Field.Hero==p||ExplosionSystem.TakesPressure(Field.Item[p]))resistance=7;
             board.ApplyFront(p);
             c.Nodes.Add(new(){Wave=true,Cell=p,From=p,Fuse=0,Period=50+Random.Range(25),Power=Math.Max(0,strength-resistance)});
             Random.Particles(4+Random.Range(2),7);
         }
         board.Cue(Random.Range(3) switch{0=>"wave1",1=>"wave2",_=>"wave3"},p);
+    }
+
+    internal void Propagate(BombNode n){
+        if(n.Power>0)for(int d=0;d<4;d++)Launch(board.Next(n.Cell,d),n.Power-1,false);
+        n.Cell=-1;
     }
 
     // 0x0040BAB0 and 0x00416B32. Visit left, up, right, down in actor order.
@@ -229,8 +241,7 @@ internal sealed class TimeBombSystem(Cavern board)
             if(!n.Wave){Update(n);continue;}
             n.Phase=PlayerTrack.Progress(n.Phase,Step,n.Period);
             if(n.Phase<4)continue;
-            if(n.Power>0)for(int d=0;d<4;d++)Launch(board.Next(n.Cell,d),n.Power-1,false);
-            n.Cell=-1;
+            Propagate(n);
         }
         c.Nodes.RemoveAll(static n=>n.Cell<0);
     }

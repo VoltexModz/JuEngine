@@ -67,12 +67,14 @@ public sealed class Cavern
     readonly GrenadeSystem? grenades;
     internal TimeBombSystem? TimeBombs{get;}
     internal SpraySystem? Sprayer{get;}
-    internal void SprayImpact(int cell)=>grenades!.SprayImpact(cell);
+    internal ExplosionSystem? Explosions{get;}
+    internal bool TakeGrenade(int cell)=>grenades?.Take(cell,true)==true;
+    internal void SprayImpact(int cell)=>Explosions!.SprayImpact(cell);
     public void HoldSpray(bool down){
         if(S.Spray is {} clock)clock.Held=down;
     }
     internal void ContinueFire(){if(S.Tool<3&&S.Ammo[S.Tool]>0)Tool();}
-    internal void ApplyFront(int cell)=>grenades!.ApplyDamage(cell);
+    internal void ApplyFront(int cell)=>Explosions!.Damage(cell);
     public bool DelayedGrenades=>grenades!=null;
     public Cavern(LevelDocument map,bool originalStock=false):this(new State(map),originalStock){
         if(originalStock)S.Ammo=[8,0,0];
@@ -108,6 +110,7 @@ public sealed class Cavern
         this.originalStock=originalStock;
         S=state;
         if(originalStock){
+            Explosions=new(this);
             grenades=new(this);
             TimeBombs=new(this);
             Sprayer=new(this);
@@ -144,11 +147,17 @@ public sealed class Cavern
         if(item==26&&TimeBombs?.Trigger(p)==true)return;
         if(item==40&&grenades?.Take(p,true)==true)return;
         if(Enemy(item)){
-            if(item==10)Green--;else Blue--;
+            CountDefeat(item);
             S.Score+=item==10?20:30;
             Cue("defeat",p,true);
         }
         if(item is 13 or 26||S.Fuse[p]>0)charges.Enqueue(p);
+        Detach(p);
+    }
+    internal void CountDefeat(int kind){
+        if(kind==10)Green--;else Blue--;
+    }
+    internal void Detach(int p){
         S.Item[p]=-1;S.Fuse[p]=0;S.Rolling[p]=false;
     }
     void Break(int p){
@@ -158,6 +167,11 @@ public sealed class Cavern
     }
     internal void Detonate(){
         while(charges.TryDequeue(out int c)){
+            if(Explosions!=null){
+                S.Grenades??=GrenadeClock.Standing();
+                Explosions.Emit(c,true);
+                continue;
+            }
             Cue("blast",c,true);
             for(int y=Math.Max(0,c/Width-1);y<=Math.Min(Height-1,c/Width+1);y++)
             for(int x=Math.Max(0,c%Width-1);x<=Math.Min(Width-1,c%Width+1);x++){
