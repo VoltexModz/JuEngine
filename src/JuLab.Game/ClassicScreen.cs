@@ -5,6 +5,67 @@ namespace JuEngine;
 
 internal sealed partial class GameWindow
 {
+    readonly FieldCamera camera=new();
+    readonly PlayerTrack protagonist=new();
+    EquipmentDisplay[] badges=[];
+    int shieldPulse;
+    uint visualSeed;
+    int visualTime;
+
+    static bool Unsupported(State s,int i){
+        int below=i+s.Width;
+        return below>=s.Item.Length||s.Ground[below]==255&&s.Item[below]<0;
+    }
+    void ResetPresentation(){
+        var s=game.S;
+        visualTime=shieldPulse=0;
+        visualSeed=7;
+        camera.Center(s.Hero%s.Width*80+40,s.Hero/s.Width*80+40);
+        protagonist.Reset(s.Facing,Unsupported(s,s.Hero));
+        badges=[new(),new(),new()];
+    }
+    int VisualDraw(){
+        visualSeed=unchecked(visualSeed*1664525u+1013904223u);
+        return (int)(visualSeed&32767);
+    }
+    void AnimateAction(int from,(int A,int B,int C) inventory){
+        var s=game.S;
+        string? cue=null;
+        bool pushing=false;
+        foreach(var e in game.Events){
+            switch(e.Sound){
+                case "throw":case "fizz":case "tick":case "portal":case "drink":
+                    cue=e.Sound;
+                    if(cue=="drink")shieldPulse=1000;
+                    break;
+                case "push":pushing=true;break;
+                case "blast":
+                    double angle=VisualDraw()*.0001916503970278427f;
+                    camera.Impulse((float)(.5*Math.Sin(angle)),(float)(.5*Math.Cos(angle)));
+                    break;
+            }
+        }
+        if(s.Ammo[0]!=inventory.A)badges[0].Pulse(VisualDraw());
+        if(s.Ammo[1]!=inventory.B)badges[1].Pulse(VisualDraw());
+        if(s.Ammo[2]!=inventory.C)badges[2].Pulse(VisualDraw());
+        protagonist.Intent(s.Facing,Unsupported(s,s.Hero),s.Hero!=from&&cue!="portal",pushing,cue);
+    }
+    Point Interpolate(int i,int kind,double amount){
+        int width=game.S.Width,x=i%width,y=i/width;
+        if(!motion.TryGetValue(i,out var m)||m.kind!=kind)return new(80*x,80*y);
+        int Axis(int last,int next)=>(int)Math.Round(80*(last+(next-last)*amount));
+        return new(Axis(m.from%width,x),Axis(m.from/width,y));
+    }
+    // Sample the position once per elapsed interval. Paint and preview never tick the view.
+    void Present(int elapsed){
+        var p=Interpolate(game.S.Hero,0,carry/(double)Cavern.TurnMs);
+        camera.Follow(elapsed,p.X+40,p.Y+40);
+        protagonist.Step(elapsed);
+        foreach(var badge in badges)badge.Step(elapsed);
+        shieldPulse=Math.Max(0,shieldPulse-elapsed);
+        visualTime=(int)((visualTime+(long)elapsed)%1000000000);
+    }
+
     static IEnumerable<(int Id,Rectangle Bounds,string Caption)> ClassicButtons(){
         int line=0;
         foreach(var entry in new[]{(10,"Spiel starten"),(4,"Level-Editor"),(11,"Punkte"),(13,"Lexikon"),(3,"Optionen"),(12,"Beenden")}){
@@ -18,7 +79,7 @@ internal sealed partial class GameWindow
         g.SetClip(new Rectangle(0,0,800,600),CombineMode.Intersect);
         g.InterpolationMode=InterpolationMode.Bilinear;
         if(!title&&page==Page.Home){
-            ClassicField(g,frame);
+            ClassicField(g,visualTime/93);
             ClassicCounters(g);
             if(paused||Ended)ArchivePage(g);
             return;
@@ -42,7 +103,7 @@ internal sealed partial class GameWindow
         kit.Stamp(g,"Player",310,0,0);
         g.Restore(state);
         Pill(g,new(448,401,147,41),Color.FromArgb(232,75,35,16),12);
-        Label(g,"JuEngine  0.8.1",521,410,15,Gold,true,true);
+        Label(g,"JuEngine  0.8.2",521,410,15,Gold,true,true);
         Panel(6);Panel(7);
         string hint=focus switch{
             4=>"Karten bauen und testen",11=>"Ergebnisse und Bestzeiten",13=>"Steuerung und Spielhilfe",
@@ -60,14 +121,15 @@ internal sealed partial class GameWindow
         Icon(game.Blue>0?13:12);Icon(game.Green>0?16:15);
         kit.Digits(g,game.Blue,761,62,game.Blue>0?2:4,true);
         kit.Digits(g,game.Green,761,113,game.Green>0?3:4,true);
+        void DrawIndicator(Indicator info){
+            kit.Stamp(g,"GameScr",info.Icon,info.X,info.Y);
+            kit.Digits(g,info.Value,info.Anchor,info.Baseline,info.Tint,info.Right);
+        }
         for(int slot=0;slot<3;slot++){
-            int count=s.Ammo[slot],baseline=567-47*slot;
-            bool active=count>0&&selected==slot;
-            Icon(29-5*slot+(count==0?1:active?3:2));
-            kit.Digits(g,count,active?58:43,baseline,count==0?4:0);
-            int seconds=slot==0?(s.Shield*12+99)/100:0;
-            Icon((slot==0?3:slot==1?6:0)+(seconds>0?2:1));
-            kit.Digits(g,seconds,761,baseline,seconds>0?0:4,true);
+            var anim=badges[slot];
+            DrawIndicator(EquipmentDisplay.Stock(slot,selected,s.Ammo[slot],anim.Remaining>0,anim.X,anim.Y));
+            int remaining=slot==0?Math.Max(0,s.Shield*Cavern.TurnMs-(int)carry):0;
+            DrawIndicator(EquipmentDisplay.Bonus(slot,remaining,slot==0&&shieldPulse>0));
         }
         if(selected==3){
             Pill(g,new(13,407,121,33),Color.FromArgb(214,49,26,10),8);
@@ -104,19 +166,15 @@ internal sealed partial class GameWindow
         var map=preview?kit.Maps[sample].Data:customMap??kit.Maps[index].Data;
         var s=preview?new Cavern(map).S:game.S;
         var grid=map.Cells;
-        Point Location(int i,int kind){
-            int x=i%s.Width,y=i/s.Width;
-            if(!preview&&motion.TryGetValue(i,out var m)&&m.kind==kind)
-                return new((int)Math.Round(80*(x*blend+(m.from%s.Width)*(1-blend))),
-                    (int)Math.Round(80*(y*blend+(m.from/s.Width)*(1-blend))));
-            return new(80*x,80*y);
-        }
+        Point Location(int i,int kind)=>preview?new(80*(i%s.Width),80*(i/s.Width)):Interpolate(i,kind,blend);
         Point player=Location(s.Hero,0);
-        int cx=player.X-360;
-        int cy=player.Y-260;
+        int cx=preview?player.X-360:camera.Left;
+        int cy=preview?player.Y-260:camera.Top;
+        int firstX=FieldCamera.FirstTile(preview?cx:camera.X);
+        int firstY=FieldCamera.FirstTile(preview?cy:camera.Y);
         var back=kit.Picture("backdrop")!;
-        for(int y=-((cy*35/100%230+230)%230);y<600;y+=230)
-            for(int x=-((cx*35/100%230+230)%230);x<800;x+=230)g.DrawImage(back,x,y,230,230);
+        for(int y=firstY;y<600;y+=230)
+            for(int x=firstX;x<800;x+=230)g.DrawImage(back,x,y,230,230);
         int left=Math.Max(0,cx/80-2),right=Math.Min(s.Width-1,cx/80+12);
         int top=Math.Max(0,cy/80-2),bottom=Math.Min(s.Height-1,cy/80+10);
         for(int pass=0;pass<2;pass++)
@@ -141,9 +199,7 @@ internal sealed partial class GameWindow
             g.DrawEllipse(ring,player.X-cx-4,player.Y-cy-5,87,87);
         }
         if(s.Stun==0||time%4!=0){
-            int step=(time%6);
-            bool walking=!preview&&motion.ContainsKey(s.Hero)&&blend<1;
-            int pose=s.Facing switch{0=>walking?251+step:345,1=>walking?241+step:344,2=>walking?211+step:346,_=>walking?230+step:310};
+            int pose=preview?new PlayerClip(s.Facing,Unsupported(s,s.Hero)).Pose(0):protagonist.Image;
             kit.Stamp(g,"Player",pose,player.X-cx,player.Y-cy);
         }
         if(preview)return;

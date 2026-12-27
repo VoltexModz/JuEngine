@@ -14,7 +14,7 @@ internal sealed partial class GameWindow:Form
     readonly ProfileStore progress;
     readonly bool testing;
     int pageStart,focus=-1,runTicks;
-    bool scored;
+    bool scored,cycleHeld;
     string MapId(int n)=>kit.Maps[n].Name;
     string NameAt(int n)=>MapId(n) switch {
         "modern01"=>"Bernsteingang","modern02"=>"Blaues Gewölbe","modern03"=>"Die Kristallader",var name=>name
@@ -51,7 +51,7 @@ internal sealed partial class GameWindow:Form
         progress=new(storage,kit.Mode.ToString());
         profile=progress.Load();
         index=Math.Max(0,Array.FindIndex(kit.Maps,m=>m.Name==profile.Last));
-        game=new(kit.Maps[index].Data);
+        game=new(kit.Maps[index].Data,kit.Original);
         for(int i=0;i<3;i++)audio.Volume(i,profile.Volume[i]);
         Text="JuEngine   /   Ju Lab   ·   "+kit.Mode;ClientSize=new(1104,828);MinimumSize=new(650,495);
         DoubleBuffered=true;KeyPreview=true;BackColor=Ink;StartPosition=FormStartPosition.CenterScreen;
@@ -73,13 +73,22 @@ internal sealed partial class GameWindow:Form
         };
         MouseLeave+=(_,_)=>{hover=-1;Invalidate();};
         MouseClick+=(_,e)=>{if(e.Button==MouseButtons.Left)Action(Hit(e.Location));};
-        KeyUp+=(_,e)=>{pressed.Remove(e.KeyCode);heldKeys.Remove(e.KeyCode);};
+        KeyUp+=(_,e)=>{
+            pressed.Remove(e.KeyCode);
+            heldKeys.Remove(e.KeyCode);
+            if(kit.Original&&e.KeyCode==Keys.Enter&&cycleHeld){
+                if(!title&&!Ended&&!paused)selected=Cavern.CycleStock(selected,false,ref cycleHeld,game.S.Ammo);
+                cycleHeld=false;
+            }
+        };
         KeyDown+=(_,e)=>{
             if(e.Alt&&e.KeyCode==Keys.F4){Close();return;}
             e.SuppressKeyPress=true;
             if(!heldKeys.Add(e.KeyCode))return;
             pressed.Add(e.KeyCode);
             if(!title&&!Ended&&!paused){
+                if(kit.Original&&e.KeyCode==Keys.Enter)
+                    selected=Cavern.CycleStock(selected,true,ref cycleHeld,game.S.Ammo);
                 int intent=InputMask();
                 if((intent&15)!=0)queuedDir=Facing(intent);
                 if((intent&16)!=0)queuedFire=true;
@@ -89,17 +98,18 @@ internal sealed partial class GameWindow:Form
         if(level!=null)LoadMap(level);
     }
     bool Ended=>game.Won||game.Over;
-    void ClearKeys(){pressed.Clear();heldKeys.Clear();queuedDir=-1;queuedFire=false;}
+    void ClearKeys(){pressed.Clear();heldKeys.Clear();queuedDir=-1;queuedFire=false;cycleHeld=false;}
     void Pause(bool pause){
-        paused=pause;carry=0;last=clock.ElapsedMilliseconds;
-        pressed.Clear();queuedDir=-1;queuedFire=false;
+        paused=pause;if(!kit.Original)carry=0;last=clock.ElapsedMilliseconds;
+        pressed.Clear();queuedDir=-1;queuedFire=false;cycleHeld=false;
         Change(Page.Home);audio.Play(pause?"open":"close");
     }
     void LoadMap(LevelDocument? map=null){
-        customMap=map;custom=map!=null;game=new(map??kit.Maps[index].Data);
+        customMap=map;custom=map!=null;game=new(map??kit.Maps[index].Data,kit.Original);
         title=paused=scored=false;runTicks=0;Change(Page.Home);
-        motion.Clear();flashes.Clear();selected=0;pressed.Clear();queuedDir=-1;queuedFire=false;
+        motion.Clear();flashes.Clear();selected=0;pressed.Clear();queuedDir=-1;queuedFire=false;cycleHeld=false;
         blend=1;carry=0;last=clock.ElapsedMilliseconds;
+        if(kit.Original)ResetPresentation();
         if(!custom){profile.Last=MapId(index);Persist();}
         audio.Play("level");audio.Play("door");Invalidate();
     }
@@ -163,22 +173,29 @@ internal sealed partial class GameWindow:Form
     static int Facing(int mask)=> (mask&1)!=0?0:(mask&2)!=0?1:(mask&4)!=0?2:(mask&8)!=0?3:-1;
     void Pulse(){
         long now=clock.ElapsedMilliseconds;
+        Elapse((int)Math.Clamp(now-last,0,220));
+        last=now;Invalidate();
+    }
+    void Elapse(int elapsed){
         if(!title&&!paused&&!Ended){
-            carry+=Math.Clamp(now-last,0,220);
-            while(carry>=Cavern.TurnMs&&!Ended){
+            while(elapsed>0&&!Ended){
+                int slice=(int)Math.Min(Cavern.TurnMs-carry,elapsed);
+                carry+=slice;elapsed-=slice;
+                if(kit.Original)Present(slice);
+                if(carry<Cavern.TurnMs)break;
                 int mask=InputMask();
                 Advance(new(queuedDir>=0?queuedDir:Facing(mask),queuedFire||(mask&16)!=0,selected));
                 queuedDir=-1;queuedFire=false;carry-=Cavern.TurnMs;
             }
             blend=Math.Min(1,carry/(double)Cavern.TurnMs);
-        }else carry=0;
-        last=now;Invalidate();
+        }else if(!kit.Original)carry=0;
     }
     void Advance(Command cmd){
         var s=game.S;
         int from=s.Hero;int oldHealth=s.Health,oldShield=s.Shield;
         var prior=(int[])s.Item.Clone();
-        game.Advance(cmd);runTicks=s.Turn*Cavern.TurnMs/10;
+        var inventory=(s.Ammo[0],s.Ammo[1],s.Ammo[2]);
+        game.Advance(cmd);if(kit.Original)selected=s.Tool;runTicks=s.Turn*Cavern.TurnMs/10;
         motion.Clear();
         if(from!=s.Hero&&Math.Abs(from%s.Width-s.Hero%s.Width)+Math.Abs(from/s.Width-s.Hero/s.Width)==1)
             motion[s.Hero]=(from,0);
@@ -190,6 +207,7 @@ internal sealed partial class GameWindow:Form
                 if(old>=0&&prior[old]==kind&&s.Item[old]!=kind){motion[i]=(old,kind);break;}
             }
         }
+        if(kit.Original)AnimateAction(from,inventory);
         foreach(var k in flashes.Where(e=>s.Turn-e.Value>2).Select(e=>e.Key).ToList())flashes.Remove(k);
         foreach(var e in game.Events){
             float pan=Math.Clamp((e.At%s.Width-s.Hero%s.Width)/9f,-.85f,.85f);
@@ -236,7 +254,10 @@ internal sealed partial class GameWindow:Form
             if(!title&&key==Keys.R){Action(5);return;}
             if(!title&&!Ended&&key==Keys.P){Action(7);return;}
             if(!title&&!paused&&!Ended){
-                if(key is >=Keys.D1 and <=Keys.D4)selected=(int)key-(int)Keys.D1;
+                if(key is >=Keys.D1 and <=Keys.D4){
+                    int slot=(int)key-(int)Keys.D1;
+                    selected=kit.Original?Cavern.SelectStock(selected,slot,game.S.Ammo):slot;
+                }
                 return;
             }
         }

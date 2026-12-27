@@ -1,4 +1,4 @@
-# JuEngine 0.8.1 für Windows x64
+# JuEngine 0.8.2 für Windows x64
 
 Das Release vollständig entpacken und JuLab.exe doppelt anklicken. Die mitgelieferte .NET-Laufzeit genügt. Die Grafiken, Klänge und Karten müssen neben der EXE im Ordner assets bleiben.
 
@@ -9,6 +9,12 @@ Ziehe deine unveränderte **BeetleJu.stg** auf **JuLab.exe** oder in das offene 
 Wähle im Archivmenü **Spiel starten**, dann mit den Pfeiltasten die Karte und bestätige mit Enter. F1 öffnet dort das Lexikon. F2 öffnet die Optionen. **Paket wechseln** bietet Original, Hybrid und Modern. Fortschritt und Einstellungen bleiben je Modus getrennt.
 
 Ohne Archiv startet **Modern** mit drei eigenen Höhlen. **Original** liest Grafiken, Klänge und 36 Karten aus deinem Archiv. **Hybrid** bietet diese Karten zusammen mit drei neuen Karten im modernen Stil. Für einen festen Startmodus verwende `--assets=original`, `--assets=hybrid` oder `--assets=modern`. Mit `--archive="D:\Spiele\BeetleJu.stg"` kannst du einen Dateipfad angeben.
+
+## Neu in 0.8.2
+
+Im Originalmodus startet jede Karte mit acht Granaten. Spray und Zeitbomben musst du zuerst einsammeln. Die Tasten 1 bis 3 wählen einen gefüllten Platz. Beim Loslassen von Enter wird zur nächsten verfügbaren Waffe gewechselt. Leere Plätze werden übersprungen. Der Bohrer auf 4 bleibt eine JuEngine-Erweiterung.
+
+Die Kamera bewegt sich erst, wenn der Käfer den mittleren Bereich verlässt. Das Bild zieht dann nach. Esc hält die Kamera und die Spieleranimation an. Der Originalmodus liest Lauf-, Dreh-, Schiebe- und Ausrüstungsbilder direkt aus deinem Archiv.
 
 ## Spielen
 

@@ -124,7 +124,7 @@ internal sealed partial class GameWindow
                 Pill(g,new(108,171,585,358),Charcoal,18);
                 string[] tips=["Besiege alle Gegner und behalte Energie.",DirectionKeys+"   ·   Bewegen und graben",
                     ActionKey+" + Richtung   ·   Werkzeug einsetzen","1   Granate      2   Spray      3   Zeitbombe      4   Bohrer",
-                    "Cola schützt dich vorübergehend. Schätze bringen Punkte.","R   Neustart      Esc   Pause      F2   Optionen      F11   Vollbild"];
+                    "Cola schützt dich vorübergehend. Schätze bringen Punkte.","Enter   Waffe wechseln      R   Neustart      Esc   Pause"];
                 for(int i=0;i<tips.Length;i++)TextAt(tips[i],400,199+41*i,16,i==0);
                 Note("Esc   ·   Zurück");
                 break;

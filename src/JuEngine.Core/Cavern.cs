@@ -55,8 +55,41 @@ public sealed class Cavern
     public readonly List<Event> Events=[];
     readonly bool[] moved;
     readonly Queue<int> charges=new();
-    public Cavern(LevelDocument map):this(new State(map)){}
-    public Cavern(State state){
+    // x86: 0x0041B640 / 0x004120E0. The archive campaign starts with
+    // eight grenades. Stock pickups and empty-slot handling vary by ruleset.
+    readonly bool originalStock;
+    public Cavern(LevelDocument map,bool originalStock=false):this(new State(map),originalStock){
+        if(originalStock)S.Ammo=[8,0,0];
+    }
+    public static int SelectStock(int current,int requested,ReadOnlySpan<int> ammo){
+        if(requested==3)return requested;
+        if(requested>=0)return requested<3&&ammo[requested]>0?requested:current;
+        for(int offset=1;offset<=3;offset++){
+            int candidate=(current>=3?offset-1:(current+offset)%3);
+            if(ammo[candidate]>0)return candidate;
+        }
+        return current;
+    }
+    // x86: 0x00410CB0 — the cycle fires on release, once per key press.
+    public static int CycleStock(int current,bool held,ref bool previous,ReadOnlySpan<int> ammo){
+        bool released=previous&&!held;
+        previous=held;
+        return released?SelectStock(current,-1,ammo):current;
+    }
+    void Select(int slot){
+        if(slot==S.Tool)return;
+        S.Tool=slot;
+        Cue("switch",Player);
+    }
+    void AutoSelect(){
+        if(originalStock&&S.Tool<3&&S.Ammo[S.Tool]==0)Select(SelectStock(S.Tool,-1,S.Ammo));
+    }
+    void Collect(int slot,int amount){
+        S.Ammo[slot]+=amount;
+        AutoSelect();
+    }
+    public Cavern(State state,bool originalStock=false){
+        this.originalStock=originalStock;
         S=state;
         Green=S.Item.Count(x=>x==10);Blue=S.Item.Count(x=>x==11);
         moved=new bool[S.Item.Length];
@@ -151,9 +184,10 @@ public sealed class Cavern
         switch(kind){
             case 13:case 26:Remove(p);return;
             case 8:Hit(5);sound="spore";break;
-            case 9:case 14:case 40:S.Ammo[0]+=4;break;
-            case 23:S.Ammo[1]+=5;break;
-            case 25:S.Ammo[2]+=3;break;
+            case 9:case 40:Collect(0,originalStock?1:4);break;
+            case 14:Collect(0,originalStock?6:4);break;
+            case 23:Collect(1,originalStock?3:5);break;
+            case 25:Collect(2,originalStock?1:3);break;
             case 12:S.Shield=60;sound="drink";break;
             case >=1 and <=5:S.Health=Math.Min(100,S.Health+22);sound="bite";break;
             case >=31 and <=39:S.Score+=kind>=35?10:25;sound=kind>=35?"coin":"gem";break;
@@ -206,9 +240,9 @@ public sealed class Cavern
         if(S.Stun>0)S.Stun--;
         if(S.Shield>0)S.Shield--;
         if(input.Direction is >=0 and <4)S.Facing=input.Direction;
-        if(input.Slot is >=0 and <4&&input.Slot!=S.Tool){S.Tool=input.Slot;Cue("switch",Player);}
+        if(input.Slot is >=0 and <4)Select(originalStock?SelectStock(S.Tool,input.Slot,S.Ammo):input.Slot);
         for(int i=0;i<S.Fuse.Length;i++)if(S.Fuse[i]>0&&--S.Fuse[i]==0)Remove(i);
-        if(input.Use)Tool();
+        if(input.Use){Tool();AutoSelect();}
         else if(input.Direction is >=0 and <4)Walk(input.Direction);
         Detonate();Gravity();Detonate();
         if(S.Turn%4==0)Roam();

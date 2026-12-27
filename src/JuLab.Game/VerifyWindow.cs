@@ -67,6 +67,61 @@ internal sealed partial class GameWindow
         Navigate(Keys.D4);Assert(selected==3,"Werkzeugwahl");
         OnDeactivate(EventArgs.Empty);Assert(paused,"Fokusverlust");
         Action(6);Assert(title,"Zum Menü");
+        if(kit.Original){
+            // A regular, isolated test room. Exercise the same handlers and clock used by the window.
+            var cells=Enumerable.Repeat((byte)255,20*12*5).ToArray();
+            for(int i=0;i<240;i++)if(i%20 is 0 or 19||i/20 is 0 or 7 or 11)cells[i*5+2]=0;
+            void OpenRoom(int item=23){
+                LoadMap(new LevelDocument(20,12,cells,[new(0,6,6),new(10,17,6),new(item,7,6),new(25,item==6?12:8,6)]));
+            }
+            void Press(Keys key)=>OnKeyDown(new KeyEventArgs(key));
+            void Lift(Keys key)=>OnKeyUp(new KeyEventArgs(key));
+            void Tap(Keys key){Press(key);Lift(key);}
+            void MoveTwo(){
+                Press(Keys.Right);Elapse(120);Elapse(60);Elapse(60);Lift(Keys.Right);Elapse(65);
+            }
+            // x86: 0x00410CB0 — input bit order matches the four sprite directions.
+            foreach(var (key,dir) in new[]{(Keys.Left,0),(Keys.Up,1),(Keys.Right,2),(Keys.Down,3)}){
+                OpenRoom();
+                int startCell=game.S.Hero;
+                if(dir==3)game.S.Ground[startCell+game.S.Width]=255;
+                Press(key);Elapse(120);Elapse(119);
+                Assert(game.S.Hero==game.Next(startCell,dir)&&game.S.Facing==dir,"Eingabe und Bewegung "+key);
+                Elapse(1);Lift(key);Elapse(68);
+                Assert(protagonist.Clip.Id==4+dir||dir==3&&protagonist.Clip.Id==8,"Blick und Bildfolge "+key);
+                Shot("Gehen-"+key);
+            }
+            OpenRoom();
+            Assert(game.S.Ammo.SequenceEqual(new[]{8,0,0}),"Anfangsvorrat");
+            Tap(Keys.D2);Assert(selected==0,"Leeres Spray abgewiesen");
+            int origin=camera.Left;
+            MoveTwo();
+            Assert(game.S.Ammo.SequenceEqual(new[]{8,3,1}),"Beide Vorräte im Spiel eingesammelt");
+            Assert(protagonist.Clip.Id==6&&camera.Left>origin&&camera.Left<origin+160,"Rechts laufen mit verzögerter Kamera");
+            Shot("Laufen");
+            var frozen=(camera.X,camera.Y,protagonist.Phase,visualTime,carry);
+            Tap(Keys.Escape);Elapse(180);
+            Assert(paused&&frozen==(camera.X,camera.Y,protagonist.Phase,visualTime,carry),"Pause hält Bewegung und Kamera");
+            Tap(Keys.Escape);
+            Press(Keys.Enter);Press(Keys.Enter);Assert(selected==0,"Enter gehalten");
+            Lift(Keys.Enter);Assert(selected==1,"Enter losgelassen");
+            Tap(Keys.Space);Elapse(55);Elapse(80);
+            Assert(game.S.Ammo[1]==2&&protagonist.Clip.Id==52&&badges[1].Remaining==920,"Spray und Bestandsimpuls");
+            Shot("Spray");
+            Tap(Keys.D3);Tap(Keys.Space);Elapse(40);Elapse(70);
+            Assert(game.S.Ammo[2]==0&&protagonist.Clip.Id==55&&selected==0,"Zeitbombe und automatischer Wechsel");
+            Shot("Zeitbombe");
+            Tap(Keys.Space);Elapse(50);Elapse(90);
+            Assert(game.S.Ammo[0]==7&&protagonist.Clip.Id==14,"Granatenwurf");
+            Shot("Wurf");
+            OpenRoom(12);Tap(Keys.Right);Elapse(120);Elapse(50);
+            Assert(game.S.Shield>0&&protagonist.Clip.Id==25&&shieldPulse==950,"Cola und Schutzanzeige");
+            Shot("Cola");
+            OpenRoom(6);Press(Keys.Right);Elapse(120);Elapse(120);Lift(Keys.Right);
+            Assert(protagonist.Clip.Id==11,"Felsen schieben");
+            Shot("Schieben");
+            Home();
+        }
         Assert(audio.Count==38,"Tonquellen geladen");
         var sample=new byte[8820];
         foreach(string key in new[]{"menu","level","gem","blast","win","lost"}){
@@ -89,6 +144,19 @@ internal sealed partial class GameWindow
                 var input=pilot.Input(game);
                 selected=input.Slot>=0?input.Slot:selected;
                 Advance(input with{Slot=selected});
+                if(kit.Original){
+                    // Drive presentation without a timer or dependence on machine speed.
+                    for(int step=1;step<=4;step++){
+                        carry=30*step;Present(30);
+                        if(step==2&&j%25==0){
+                            blend=.5;
+                            using var frame=new Bitmap(800,600);
+                            using var surface=Graphics.FromImage(frame);
+                            DrawClassic(surface,visualTime/93);
+                        }
+                    }
+                    carry=0;blend=1;
+                }
             }
             Assert(game.Won&&game.S.Turn.ToString()==fields[3]&&game.S.Health.ToString()==fields[6]&&game.Score.ToString()==fields[7]&&Verification.Hash(game.S)==fields[10],"Spielverlauf "+i);
             if(i==0){Shot("Sieg");Navigate(Keys.Enter);Assert(Count<2||index==1,"Folgekarte");}

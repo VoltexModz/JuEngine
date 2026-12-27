@@ -7,8 +7,8 @@ using System.Text.Json;
 internal static class Verification
 {
     internal static string Hash(State state)=>Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(state,new JsonSerializerOptions{IncludeFields=true})));
-    public static string Solve(LevelDocument level,int style){
-        var board=new Cavern(level);
+    public static string Solve(LevelDocument level,int style,bool originalStock){
+        var board=new Cavern(level,originalStock);
         var pilot=new Surveyor(style);
         int start=board.Green+board.Blue;
         if(start==0)throw new InvalidDataException("No enemies in campaign");
@@ -28,9 +28,9 @@ internal static class Verification
         foreach(var name in pack.Campaigns){
             var level=LevelDocument.Decode(pack.Find(new(Resource.Campaign,name))!);
             int i=0;
-            string line=Solve(level,i);
-            while(!line.Contains(";Sieg;")&&i<3)line=Solve(level,++i);
-            if(line!=Solve(level,i))throw new InvalidDataException("Nondeterministic "+name);
+            string line=Solve(level,i,pack.Mode==AssetMode.Original);
+            while(!line.Contains(";Sieg;")&&i<3)line=Solve(level,++i,pack.Mode==AssetMode.Original);
+            if(line!=Solve(level,i,pack.Mode==AssetMode.Original))throw new InvalidDataException("Nondeterministic "+name);
             if(line.Contains(";Sieg;"))wins++;
             report.Add(name+";"+line);
         }
