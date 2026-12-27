@@ -4,7 +4,7 @@ namespace JuEngine.Core;
 
 // A turn is 120 ms. The caller supplies input and advances the clock. Directions are left, up, right, down.
 public readonly record struct Command(int Direction=-1,bool Use=false,int Slot=-1){public Command():this(-1,false,-1){} }
-public readonly record struct Event(string Sound,int At,bool Blast=false);
+public readonly record struct Event(string Sound,int At,bool Blast=false,bool SprayHit=false);
 public sealed class State
 {
     public int Width,Height,Hero,Facing=3,Health=100,Shield,Stun,Turn,Score,Tool,Recharge;
@@ -17,6 +17,8 @@ public sealed class State
     public GrenadeClock? Grenades;
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public BombClock? Bombs;
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SprayClock? Spray;
     public State(){}
     public State(LevelDocument stage){
         Width=stage.Width;Height=stage.Height;
@@ -64,6 +66,12 @@ public sealed class Cavern
     readonly bool originalStock;
     readonly GrenadeSystem? grenades;
     internal TimeBombSystem? TimeBombs{get;}
+    internal SpraySystem? Sprayer{get;}
+    internal void SprayImpact(int cell)=>grenades!.SprayImpact(cell);
+    public void HoldSpray(bool down){
+        if(S.Spray is {} clock)clock.Held=down;
+    }
+    internal void ContinueFire(){if(S.Tool<3&&S.Ammo[S.Tool]>0)Tool();}
     internal void ApplyFront(int cell)=>grenades!.ApplyDamage(cell);
     public bool DelayedGrenades=>grenades!=null;
     public Cavern(LevelDocument map,bool originalStock=false):this(new State(map),originalStock){
@@ -102,7 +110,8 @@ public sealed class Cavern
         if(originalStock){
             grenades=new(this);
             TimeBombs=new(this);
-            if(S.Bombs!=null)S.Grenades??=GrenadeClock.Standing();
+            Sprayer=new(this);
+            if(S.Bombs!=null||S.Spray!=null)S.Grenades??=GrenadeClock.Standing();
         }
         Green=S.Item.Count(x=>x==10);Blue=S.Item.Count(x=>x==11);
         moved=new bool[S.Item.Length];
@@ -159,6 +168,11 @@ public sealed class Cavern
         }
     }
     void Tool(){
+        if(S.Tool==1&&Sprayer!=null){
+            if(S.Ammo[1]>0)Sprayer.Begin();
+            else Cue("empty",Player);
+            return;
+        }
         if(S.Tool==2&&TimeBombs!=null){
             if(S.Ammo[2]>0)TimeBombs.Begin();
             else Cue("empty",Player);
@@ -290,11 +304,13 @@ public sealed class Cavern
         if(S.Recharge>0)S.Recharge--;
         if(S.Stun>0)S.Stun--;
         if(S.Shield>0)S.Shield--;
-        if(S.Grenades is {Busy:true}||S.Bombs is {Busy:true})input=new Command();
+        if(S.Grenades is {Busy:true}||S.Bombs is {Busy:true}||S.Spray is {Busy:true})input=new Command();
         if(input.Direction is >=0 and <4)S.Facing=input.Direction;
         if(input.Slot is >=0 and <4)Select(originalStock?SelectStock(S.Tool,input.Slot,S.Ammo):input.Slot);
         for(int i=0;i<S.Fuse.Length;i++)if(S.Fuse[i]>0&&--S.Fuse[i]==0)Remove(i);
-        if(input.Use&&originalStock&&S.Tool==2&&S.Ammo[2]==0){
+        if(input.Use&&originalStock&&S.Tool==1&&S.Ammo[1]==0){
+            Cue("empty",Player);
+        }else if(input.Use&&originalStock&&S.Tool==2&&S.Ammo[2]==0){
             // 0x004110AD / 0x0041124A: firing a depleted slot selects the first
             // empty slot silently. Spending the final round uses AutoSelect instead.
             S.Tool=Array.IndexOf(S.Ammo,0);

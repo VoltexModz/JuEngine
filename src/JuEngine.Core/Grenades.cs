@@ -43,6 +43,8 @@ public sealed class Blast
 {
     public int Cell,Period;
     public bool Center;
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Spray;
     public float Phase;
 }
 
@@ -145,20 +147,30 @@ internal sealed class GrenadeSystem(Cavern board)
     }
 
     // 0x00418470 / 0x004185C1: damage on creation. A full energy bar is 540000.
-    void Ignite(int p,bool center){
+    void Ignite(int p,bool center,bool spray=false){
         if(p<0||Field.Ground[p] is 0 or 68)return;
+        if(spray&&Field.Ground[p]<97)Clock.Particles(15+Clock.Range(15),9);
         Field.Ground[p]=255;
         // 0x00415801 / 0x00418171. Camera and fragment variation precede the centre.
-        if(center){
+        if(center&&!spray){
             Clock.Draw();
             Clock.Particles(15+Clock.Range(15),9);
         }
         bool lethal=ApplyDamage(p);
-        Clock.Effects.Add(new(){Cell=p,Center=center,Period=50+((Clock.Draw()*25)>>15)});
+        Clock.Effects.Add(new(){Cell=p,Center=center,Spray=spray,Period=50+((Clock.Draw()*25)>>15)});
         // 0x00415FA1 / 0x0040ECF9. Sparks share the clock with the sound choice.
         Clock.Particles(4+Clock.Range(2),7);
-        if(center)board.Cue(Clock.Range(3) switch{0=>"blast",1=>"blast2",_=>"blast3"},p);
+        if(center&&!spray)board.Cue(Clock.Range(3) switch{0=>"blast",1=>"blast2",_=>"blast3"},p);
         if(lethal)Ignite(p,true);
+    }
+
+    // 0x0040C130 -> 0x004157F0. The projectile plays its sound before scattering.
+    internal void SprayImpact(int cell){
+        board.Events.Add(new(Clock.Range(3) switch{0=>"blast",1=>"blast2",_=>"blast3"},Field.Hero,SprayHit:true));
+        Clock.Draw();
+        Clock.Particles(5+Clock.Range(5),5);
+        Ignite(cell,true,true);
+        Clock.Draw(); // retiring actor's state change
     }
 
     // 0x00418470: direct and wave explosions share the cell hit callback.
@@ -179,14 +191,14 @@ internal sealed class GrenadeSystem(Cavern board)
         return lethal;
     }
 
-    void Expand(int p){
+    void Expand(int p,bool spray){
         int x=p%board.Width,y=p/board.Width;
         // Walk clockwise from the left. Never wrap at a row boundary.
         for(int i=0;i<8;i++){
             int dx=i is 0 or 1 or 7?-1:i is >=3 and <=5?1:0;
             int dy=i is >=1 and <=3?-1:i>=5?1:0;
             if((uint)(x+dx)<board.Width&&(uint)(y+dy)<board.Height)
-                Ignite(p+dx+dy*board.Width,false);
+                Ignite(p+dx+dy*board.Width,false,spray);
         }
     }
 
@@ -197,13 +209,14 @@ internal sealed class GrenadeSystem(Cavern board)
             c.Remainder-=Step;
             board.TimeBombs?.Tick();
             if(c.Busy)Throw();
+            board.Sprayer?.Tick();
             foreach(var g in c.Rounds)if(g.Cell>=0)Move(g);
             c.Rounds.RemoveAll(static g=>g.Cell<0);
             // 0x00416B32 / 0x0040BAB0. Newly created effects participate immediately.
             for(int i=0;i<c.Effects.Count;i++){
                 var effect=c.Effects[i];
                 effect.Phase=PlayerTrack.Progress(effect.Phase,Step,effect.Period);
-                if(effect.Center&&effect.Phase>=4)Expand(effect.Cell);
+                if(effect.Center&&effect.Phase>=4)Expand(effect.Cell,effect.Spray);
             }
             c.Effects.RemoveAll(static e=>e.Phase>=4);
             board.Detonate();

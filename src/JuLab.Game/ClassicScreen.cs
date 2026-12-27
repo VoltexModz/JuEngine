@@ -61,13 +61,16 @@ internal sealed partial class GameWindow
         if(!Ended&&s.Grenades is {} clock){
             int before=game.Events.Count,health=s.Health,ammo=s.Ammo[0];
             bool casting=clock.Busy,placing=s.Bombs is {Busy:true};
-            int charges=s.Ammo[2];
+            int charges=s.Ammo[2],spray=s.Ammo[1];
+            bool spraying=s.Spray is {Busy:true};
+            game.HoldSpray((InputMask()&16)!=0);
             game.AdvanceWeapons(elapsed);
-            if(casting&&!clock.Busy||placing&&s.Bombs is {Busy:false}){
+            if(casting&&!clock.Busy||placing&&s.Bombs is {Busy:false}||spraying&&s.Spray is {Busy:false}||spray!=s.Ammo[1]){
                 selected=s.Tool;
                 protagonist.Reset(s.Facing,Unsupported(s,s.Hero));
             }
             if(ammo!=s.Ammo[0])badges[0].Pulse(VisualDraw());
+            if(spray!=s.Ammo[1])badges[1].Pulse(VisualDraw());
             if(charges!=s.Ammo[2])badges[2].Pulse(VisualDraw());
             PlayEvents(before);
             if(Ended||s.Health!=health)FinishStep(health);
@@ -114,7 +117,7 @@ internal sealed partial class GameWindow
         kit.Stamp(g,"Player",310,0,0);
         g.Restore(state);
         Pill(g,new(448,401,147,41),Color.FromArgb(232,75,35,16),12);
-        Label(g,"JuEngine  0.8.4",521,410,15,Gold,true,true);
+        Label(g,"JuEngine  0.8.5",521,410,15,Gold,true,true);
         Panel(6);Panel(7);
         string hint=focus switch{
             4=>"Karten bauen und testen",11=>"Ergebnisse und Bestzeiten",13=>"Steuerung und Spielhilfe",
@@ -221,6 +224,14 @@ internal sealed partial class GameWindow
                 kit.Stamp(g,"ObjBigBomb",bomb.Image,x,y);
             }
         }
+        if(s.Spray is {} spray){
+            foreach(var puff in spray.Sparks)
+                kit.Stamp(g,"Parts",puff.Image,(int)puff.X-cx,(int)puff.Y-cy);
+            foreach(var jet in spray.Jets){
+                int x=jet.Cell%s.Width*80-cx+jet.Offset,y=jet.Cell/s.Width*80-cy;
+                kit.Stamp(g,"ObjsFBall",jet.Image,x,y);
+            }
+        }
         if(s.Shield>0){
             using var ring=new Pen(Color.FromArgb(188,152,243,255),3f);
             g.DrawEllipse(ring,player.X-cx-4,player.Y-cy-5,87,87);
@@ -228,6 +239,7 @@ internal sealed partial class GameWindow
         if(s.Stun==0||time%4!=0){
             int pose=preview?new PlayerClip(s.Facing,Unsupported(s,s.Hero)).Pose(0):protagonist.Image;
             if(s.Grenades is {Busy:true} cast)pose=cast.Clip.Pose((int)cast.Phase);
+            if(s.Spray is {Busy:true} firing)pose=firing.Clip.Pose((int)firing.Phase);
             if(s.Bombs is {Busy:true} arming)pose=arming.Clip.Pose((int)arming.Phase);
             kit.Stamp(g,"Player",pose,player.X-cx,player.Y-cy);
         }

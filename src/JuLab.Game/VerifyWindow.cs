@@ -106,8 +106,32 @@ internal sealed partial class GameWindow
             Press(Keys.Enter);Press(Keys.Enter);Assert(selected==0,"Enter gehalten");
             Lift(Keys.Enter);Assert(selected==1,"Enter losgelassen");
             Tap(Keys.Space);Elapse(55);Elapse(80);
-            Assert(game.S.Ammo[1]==2&&protagonist.Clip.Id==52&&badges[1].Remaining==920,"Spray und Bestandsimpuls");
+            Assert(game.S.Ammo[1]==3&&game.S.Spray is {Busy:true,Clip.Id:52},"Spray vorbereiten ohne Verbrauch");
             Shot("Spray");
+            Tap(Keys.Escape);var heldShot=Verification.Hash(game.S);Elapse(400);
+            Assert(Verification.Hash(game.S)==heldShot,"Pause hält Spray an");
+            Tap(Keys.Escape);Elapse(280);
+            Assert(game.S.Spray is {Busy:true,Clip.Id:54}&&game.S.Ammo[1]==3,"Spray abschussbereit");
+            Assert(game.S.Spray!.Jets.Count==0,"Kein vorzeitiger Flug");
+            Elapse(220);
+            Assert(game.S.Ammo[1]==3,"Vorrat bei 580 ms");
+            Elapse(10);
+            Assert(game.S.Ammo[1]==2&&badges[1].Remaining>0,"Spray und Bestandsimpuls");
+            Assert(game.S.Spray.Jets.Single().Cell==game.Player+2,"Nachbarfeld und erste Reservierung");
+            Assert(game.Events.Any(e=>e.Sound=="spray"),"Abschuss hörbar");
+            Elapse(310);
+            Assert(game.S.Spray.Sparks.Count>0,"Partikel folgen dem Flug");
+            Shot("Sprayflug");
+            Elapse(680);
+            Assert(game.S.Spray.Jets.Single().Cell>game.Player+5,"Reichweite über fünf Felder");
+            for(int step=0;step<180&&game.S.Spray.Jets.Count>0;step++)Elapse(10);
+            Assert(game.S.Spray.Jets.Count==0&&game.S.Grenades!.Effects.Any(e=>e.Center),"Spray erreicht das Zentrum");
+            Shot("Spraytreffer");
+            OpenRoom();MoveTwo();Tap(Keys.D2);Press(Keys.Space);Elapse(655);
+            Assert(game.S.Spray is {Busy:true}&&game.S.Ammo[1]==2,"Gehaltene Taste startet zweiten Schuss");
+            Lift(Keys.Space);Elapse(950);
+            Assert(game.S.Spray is {Busy:false}&&game.S.Ammo[1]==1,"Loslassen beendet die Salve nach zwei Schüssen");
+            OpenRoom();MoveTwo();Elapse(135); // Restore the original third turn before selecting slot 3.
             Tap(Keys.D3);Tap(Keys.Space);Elapse(40);Elapse(70);
             int planted=game.S.Hero;
             Assert(game.S.Ammo[2]==1&&game.S.Bombs is {Busy:true,Clip.Id:55}&&selected==2,"Ablage vorbereitet");
@@ -164,7 +188,7 @@ internal sealed partial class GameWindow
             Shot("Schieben");
             Home();
         }
-        Assert(audio.Count==(kit.Original?52:38),"Tonquellen geladen");
+        Assert(audio.Count==(kit.Original?53:38),"Tonquellen geladen");
         var sample=new byte[8820];
         foreach(string key in new[]{"menu","level","gem","blast","win","lost"}){
             audio.Play(key);
