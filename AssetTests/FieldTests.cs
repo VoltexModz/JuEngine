@@ -150,18 +150,18 @@ public sealed class FieldTests
     public void LastRoundSelectsNextStockedWeapon(int slot){
         var c=Room();c.S.Ammo=[1,1,1];
         c.Advance(new(2,true,slot));
-        if(slot==0){
-            Assert.Equal(1,c.S.Ammo[0]);
-            Assert.Equal(0,c.S.Tool);
-            for(int i=0;i<7&&c.S.Ammo[0]>0;i++)c.Advance(new());
+        if(slot is 0 or 2){
+            Assert.Equal(1,c.S.Ammo[slot]);
+            Assert.Equal(slot,c.S.Tool);
+            for(int i=0;i<8&&c.S.Ammo[slot]>0;i++)c.Advance(new());
         }
         Assert.Equal(0,c.S.Ammo[slot]);
         Assert.Equal((slot+1)%3,c.S.Tool);
     }
 
     [Fact]
-    public void OccupiedBombCellDoesNotSpendStock(){
-        var c=Room(6);c.S.Ammo[2]=1;
+    public void ModernOccupiedBombCellDoesNotSpendStock(){
+        var c=Room(6,false);c.S.Ammo[2]=1;
         c.Advance(new(2,true,2));
         Assert.Equal(1,c.S.Ammo[2]);
         Assert.Equal(2,c.S.Tool);

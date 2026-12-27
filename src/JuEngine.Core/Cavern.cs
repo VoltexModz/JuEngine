@@ -15,6 +15,8 @@ public sealed class State
     public bool[] Rolling=[];
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public GrenadeClock? Grenades;
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public BombClock? Bombs;
     public State(){}
     public State(LevelDocument stage){
         Width=stage.Width;Height=stage.Height;
@@ -61,6 +63,8 @@ public sealed class Cavern
     // eight grenades. Stock pickups and empty-slot handling vary by ruleset.
     readonly bool originalStock;
     readonly GrenadeSystem? grenades;
+    internal TimeBombSystem? TimeBombs{get;}
+    internal void ApplyFront(int cell)=>grenades!.ApplyDamage(cell);
     public bool DelayedGrenades=>grenades!=null;
     public Cavern(LevelDocument map,bool originalStock=false):this(new State(map),originalStock){
         if(originalStock)S.Ammo=[8,0,0];
@@ -95,7 +99,11 @@ public sealed class Cavern
     public Cavern(State state,bool originalStock=false){
         this.originalStock=originalStock;
         S=state;
-        if(originalStock)grenades=new(this);
+        if(originalStock){
+            grenades=new(this);
+            TimeBombs=new(this);
+            if(S.Bombs!=null)S.Grenades??=GrenadeClock.Standing();
+        }
         Green=S.Item.Count(x=>x==10);Blue=S.Item.Count(x=>x==11);
         moved=new bool[S.Item.Length];
     }
@@ -124,6 +132,7 @@ public sealed class Cavern
     }
     internal void Remove(int p){
         int item=S.Item[p];
+        if(item==26&&TimeBombs?.Trigger(p)==true)return;
         if(item==40&&grenades?.Take(p,true)==true)return;
         if(Enemy(item)){
             if(item==10)Green--;else Blue--;
@@ -150,6 +159,11 @@ public sealed class Cavern
         }
     }
     void Tool(){
+        if(S.Tool==2&&TimeBombs!=null){
+            if(S.Ammo[2]>0)TimeBombs.Begin();
+            else Cue("empty",Player);
+            return;
+        }
         int p=Next(Player,S.Facing);
         if(p<0)return;
         if(S.Tool==3){
@@ -186,6 +200,10 @@ public sealed class Cavern
         }
         if(Blocked(p))return;
         if(Enemy(kind)){Hit(9);return;}
+        if(kind==26&&S.Bombs?.HasCharge(p)==true){
+            if(!TimeBombs!.Push(p,dir)||S.Bombs.HasCharge(p))return;
+            kind=-1;
+        }
         if(kind==26&&S.Fuse[p]>0)return;
         // x86: 0x00411AA4. Reclaim a thrown grenade without scoring a pickup.
         if(kind==40&&grenades?.Take(p,false)==true){
@@ -223,6 +241,7 @@ public sealed class Cavern
             if(S.Rolling[p]){
                 if(Enemy(S.Item[q]))Remove(q);
                 if(q==Player){Hit(22);Remove(p);Cue("rock",q);continue;}
+                if(S.Item[q]==26&&TimeBombs?.Trigger(q)==true){S.Rolling[p]=false;continue;}
                 if(S.Item[q]==40&&grenades?.Take(q,true)==true){S.Rolling[p]=false;continue;}
                 if(S.Item[q]==13){Remove(q);Remove(p);continue;}
             }
@@ -271,11 +290,16 @@ public sealed class Cavern
         if(S.Recharge>0)S.Recharge--;
         if(S.Stun>0)S.Stun--;
         if(S.Shield>0)S.Shield--;
-        if(S.Grenades is {Busy:true})input=new Command();
+        if(S.Grenades is {Busy:true}||S.Bombs is {Busy:true})input=new Command();
         if(input.Direction is >=0 and <4)S.Facing=input.Direction;
         if(input.Slot is >=0 and <4)Select(originalStock?SelectStock(S.Tool,input.Slot,S.Ammo):input.Slot);
         for(int i=0;i<S.Fuse.Length;i++)if(S.Fuse[i]>0&&--S.Fuse[i]==0)Remove(i);
-        if(input.Use){Tool();AutoSelect();}
+        if(input.Use&&originalStock&&S.Tool==2&&S.Ammo[2]==0){
+            // 0x004110AD / 0x0041124A: firing a depleted slot selects the first
+            // empty slot silently. Spending the final round uses AutoSelect instead.
+            S.Tool=Array.IndexOf(S.Ammo,0);
+            Cue("empty",Player);
+        }else if(input.Use){Tool();AutoSelect();}
         else if(input.Direction is >=0 and <4)Walk(input.Direction);
         Detonate();Gravity();Detonate();
         if(S.Turn%4==0)Roam();

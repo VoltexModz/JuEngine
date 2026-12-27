@@ -60,13 +60,15 @@ internal sealed partial class GameWindow
         var s=game.S;
         if(!Ended&&s.Grenades is {} clock){
             int before=game.Events.Count,health=s.Health,ammo=s.Ammo[0];
-            bool casting=clock.Busy;
+            bool casting=clock.Busy,placing=s.Bombs is {Busy:true};
+            int charges=s.Ammo[2];
             game.AdvanceWeapons(elapsed);
-            if(casting&&!clock.Busy){
+            if(casting&&!clock.Busy||placing&&s.Bombs is {Busy:false}){
                 selected=s.Tool;
                 protagonist.Reset(s.Facing,Unsupported(s,s.Hero));
             }
             if(ammo!=s.Ammo[0])badges[0].Pulse(VisualDraw());
+            if(charges!=s.Ammo[2])badges[2].Pulse(VisualDraw());
             PlayEvents(before);
             if(Ended||s.Health!=health)FinishStep(health);
         }
@@ -112,7 +114,7 @@ internal sealed partial class GameWindow
         kit.Stamp(g,"Player",310,0,0);
         g.Restore(state);
         Pill(g,new(448,401,147,41),Color.FromArgb(232,75,35,16),12);
-        Label(g,"JuEngine  0.8.3",521,410,15,Gold,true,true);
+        Label(g,"JuEngine  0.8.4",521,410,15,Gold,true,true);
         Panel(6);Panel(7);
         string hint=focus switch{
             4=>"Karten bauen und testen",11=>"Ergebnisse und Bestzeiten",13=>"Steuerung und Spielhilfe",
@@ -198,7 +200,7 @@ internal sealed partial class GameWindow
             }
             if(pass==0)continue;
             int id=s.Item[i];
-            if(id<0||id==40&&s.Grenades?.Occupies(i)==true)continue;
+            if(id<0||id==40&&s.Grenades?.Occupies(i)==true||id==26&&s.Bombs?.HasCharge(i)==true)continue;
             var p=Location(i,id);
             kit.DrawObject(g,id,time,s.Heading[i],p.X-cx,p.Y-cy,s.Rolling[i]);
             if(s.Fuse[i]>0)kit.Digits(g,s.Fuse[i],p.X-cx+30,p.Y-cy+17,1);
@@ -211,6 +213,14 @@ internal sealed partial class GameWindow
                 kit.Stamp(g,"ObjBombs",bomb.Image,x,y);
             }
         }
+        if(s.Bombs is {} charges){
+            foreach(var bomb in charges.Nodes){
+                if(bomb.Wave||bomb.Cell<0)continue;
+                int x=bomb.Cell%s.Width*80-cx+bomb.OffsetX(s.Width)/4;
+                int y=bomb.Cell/s.Width*80-cy+bomb.OffsetY(s.Width)/4;
+                kit.Stamp(g,"ObjBigBomb",bomb.Image,x,y);
+            }
+        }
         if(s.Shield>0){
             using var ring=new Pen(Color.FromArgb(188,152,243,255),3f);
             g.DrawEllipse(ring,player.X-cx-4,player.Y-cy-5,87,87);
@@ -218,6 +228,7 @@ internal sealed partial class GameWindow
         if(s.Stun==0||time%4!=0){
             int pose=preview?new PlayerClip(s.Facing,Unsupported(s,s.Hero)).Pose(0):protagonist.Image;
             if(s.Grenades is {Busy:true} cast)pose=cast.Clip.Pose((int)cast.Phase);
+            if(s.Bombs is {Busy:true} arming)pose=arming.Clip.Pose((int)arming.Phase);
             kit.Stamp(g,"Player",pose,player.X-cx,player.Y-cy);
         }
         if(preview)return;
@@ -225,6 +236,14 @@ internal sealed partial class GameWindow
             foreach(var wave in action.Effects){
                 int x=wave.Cell%s.Width*80-cx,y=wave.Cell/s.Width*80-cy;
                 kit.Stamp(g,"Explosion",(int)wave.Phase,x,y);
+            }
+        }
+        if(s.Bombs is {} pressure){
+            foreach(var n in pressure.Nodes){
+                int x=n.Cell%s.Width*80-cx,y=n.Cell/s.Width*80-cy;
+                if(n.Wave)kit.Stamp(g,"Explosion",n.Image,x,y);
+                else if(n.State<4)kit.Digits(g,(n.Fuse+999)/1000,
+                    x+30+n.OffsetX(s.Width)/4,y+17+n.OffsetY(s.Width)/4,1);
             }
         }
         foreach(var flash in flashes){

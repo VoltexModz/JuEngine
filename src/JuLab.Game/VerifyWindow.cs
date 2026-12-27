@@ -109,9 +109,27 @@ internal sealed partial class GameWindow
             Assert(game.S.Ammo[1]==2&&protagonist.Clip.Id==52&&badges[1].Remaining==920,"Spray und Bestandsimpuls");
             Shot("Spray");
             Tap(Keys.D3);Tap(Keys.Space);Elapse(40);Elapse(70);
-            Assert(game.S.Ammo[2]==0&&protagonist.Clip.Id==55&&selected==0,"Zeitbombe und automatischer Wechsel");
+            int planted=game.S.Hero;
+            Assert(game.S.Ammo[2]==1&&game.S.Bombs is {Busy:true,Clip.Id:55}&&selected==2,"Ablage vorbereitet");
             Shot("Zeitbombe");
-            Tap(Keys.Space);Elapse(50);Elapse(90);
+            Tap(Keys.Escape);var fuseSnapshot=Verification.Hash(game.S);Elapse(600);
+            Assert(Verification.Hash(game.S)==fuseSnapshot,"Pause hält die Ablage an");
+            Tap(Keys.Escape);Elapse(450);
+            Assert(game.S.Bombs is {Busy:true,Clip.Id:56}&&game.S.Ammo[2]==1,"Zweite Ablagephase");
+            Elapse(300);
+            Assert(game.S.Ammo[2]==0&&selected==0&&badges[2].Remaining>0,"Zeitbombe und automatischer Wechsel");
+            Assert(game.S.Bombs!.Nodes.Single().Cell==planted,"Zeitbombe liegt am Spielerfeld");
+            Tap(Keys.Left);Elapse(240);
+            Assert(game.S.Hero!=planted&&game.S.Bombs.Nodes.Single().Cell==planted,"Zünder läuft nach Verlassen weiter");
+            Shot("Zuender");
+            for(int i=0;i<1050&&!Ended&&!game.S.Bombs.Nodes.Any(n=>n.Wave);i++)Elapse(10);
+            Assert(game.S.Bombs.Nodes.Any(n=>n.Wave&&n.Cell==planted),"Zündung erzeugt Zentrum");
+            Shot("Bombenzentrum");
+            Elapse(300);
+            Assert(game.S.Bombs.Nodes.Any(n=>n.Wave&&n.Cell!=planted),"Ausbreitung erreicht Nachbarn");
+            Shot("Bombenwelle");
+            OpenRoom(6);game.S.Facing=2;
+            Tap(Keys.Space);Elapse(120);Elapse(90);
             Assert(game.S.Grenades==null&&game.S.Ammo[0]==8,"Belegtes Abwurffeld blockiert");
             OpenRoom();MoveTwo();
             Tap(Keys.Space);Elapse(55);Elapse(90);
@@ -146,7 +164,7 @@ internal sealed partial class GameWindow
             Shot("Schieben");
             Home();
         }
-        Assert(audio.Count==(kit.Original?45:38),"Tonquellen geladen");
+        Assert(audio.Count==(kit.Original?52:38),"Tonquellen geladen");
         var sample=new byte[8820];
         foreach(string key in new[]{"menu","level","gem","blast","win","lost"}){
             audio.Play(key);

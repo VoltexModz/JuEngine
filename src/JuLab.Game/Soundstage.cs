@@ -37,6 +37,9 @@ internal sealed class Soundstage : IWaveProvider,IDisposable
             files["roll2"]="Push0_02";files["roll3"]="Push0_03";
             files["empty"]="PlayerBombDropNo";files["cough"]="PlayerCryCoughSmall";
             files["protected"]="PlayerColaStrike";
+            files["timerA"]="BBombTick1";files["timerB"]="BBombTick2";
+            files["bigBlast"]="BBombExplode";
+            for(int i=1;i<=4;i++)files["fly"+i]="PlayerFly0"+i;
         }
         foreach(var (name,original) in files){
             var bytes=kit.Sound(name,original,name is "menu" or "level");
@@ -89,6 +92,7 @@ internal sealed class Soundstage : IWaveProvider,IDisposable
     }
     public void Volume(int bus,int percent){lock(live)gain[bus]=Math.Clamp(percent,0,100)/100f;}
     public void Play(string key,float pan=0){
+        key=key switch{"wave1"=>"blast","wave2"=>"blast2","wave3"=>"blast3",_=>key};
         if(!audio.TryGetValue(key,out var samples))return;
         int group=key switch{"menu" or "level"=>2,"drop" or "wings" or "insect" or "torch"=>1,_=>0};
         lock(live){

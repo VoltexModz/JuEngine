@@ -54,8 +54,8 @@ internal sealed class GrenadeSystem(Cavern board)
     const int Crossing=320;
     State Field=>board.S;
     GrenadeClock Clock=>Field.Grenades!;
-    static bool Loose(int tile)=>tile is >=2 and <=7 or >=12 and <=14 or >=23 and <=31 or >=84 and <=93;
-    static bool Rounded(int tile)=>tile is 0 or 1 or >=15 and <=22 or >=45 and <=61 or >=66 and <=82 or >=94 and <=96;
+    internal static bool Loose(int tile)=>tile is >=2 and <=7 or >=12 and <=14 or >=23 and <=31 or >=84 and <=93;
+    internal static bool Rounded(int tile)=>tile is 0 or 1 or >=15 and <=22 or >=45 and <=61 or >=66 and <=82 or >=94 and <=96;
     bool Clear(int p)=>p>=0&&p!=Field.Hero&&Field.Item[p]<0&&Field.Ground[p]>=97;
 
     internal void WindUp(int target){
@@ -153,6 +153,16 @@ internal sealed class GrenadeSystem(Cavern board)
             Clock.Draw();
             Clock.Particles(15+Clock.Range(15),9);
         }
+        bool lethal=ApplyDamage(p);
+        Clock.Effects.Add(new(){Cell=p,Center=center,Period=50+((Clock.Draw()*25)>>15)});
+        // 0x00415FA1 / 0x0040ECF9. Sparks share the clock with the sound choice.
+        Clock.Particles(4+Clock.Range(2),7);
+        if(center)board.Cue(Clock.Range(3) switch{0=>"blast",1=>"blast2",_=>"blast3"},p);
+        if(lethal)Ignite(p,true);
+    }
+
+    // 0x00418470: direct and wave explosions share the cell hit callback.
+    internal bool ApplyDamage(int p){
         bool lethal=false;
         if(p==Field.Hero&&Field.Shield==0&&Field.Health>0){
             Field.Health=Math.Max(0,Field.Health-25);
@@ -166,11 +176,7 @@ internal sealed class GrenadeSystem(Cavern board)
             board.Cue("protected",p);
         }
         if(!Take(p,true)&&Field.Item[p] is not (-1 or 15 or 18 or 24))board.Remove(p);
-        Clock.Effects.Add(new(){Cell=p,Center=center,Period=50+((Clock.Draw()*25)>>15)});
-        // 0x00415FA1 / 0x0040ECF9. Sparks share the clock with the sound choice.
-        Clock.Particles(4+Clock.Range(2),7);
-        if(center)board.Cue(Clock.Range(3) switch{0=>"blast",1=>"blast2",_=>"blast3"},p);
-        if(lethal)Ignite(p,true);
+        return lethal;
     }
 
     void Expand(int p){
@@ -189,6 +195,7 @@ internal sealed class GrenadeSystem(Cavern board)
         c.Remainder+=ms;
         while(c.Remainder>=Step){
             c.Remainder-=Step;
+            board.TimeBombs?.Tick();
             if(c.Busy)Throw();
             foreach(var g in c.Rounds)if(g.Cell>=0)Move(g);
             c.Rounds.RemoveAll(static g=>g.Cell<0);

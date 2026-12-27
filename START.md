@@ -18,6 +18,8 @@ Im Originalmodus startet jede Karte mit acht Granaten. Spray und Zeitbomben muss
 
 **Granaten im Originalmodus**  Wähle mit 1 die Granaten und drücke die Leertaste in Blickrichtung auf ein freies oder grabbares Nachbarfeld. Warte den Abwurf ab. Erst dann sinkt der Vorrat. Auf ebenem Boden bleibt die Granate liegen und du kannst sie wieder einsammeln. Am Rand kann sie abrollen und fallen. Der Aufschlag löst zuerst das Zentrum und danach die acht Nachbarfelder aus. Geh vor dem Aufschlag auf Abstand.
 
+**Zeitbomben im Originalmodus**  Sammle eine Zeitbombe ein, wähle sie mit 3 und drücke die Leertaste. Die Bombe liegt nach der Ablage auf deinem Feld. Dann beginnt die zehnsekündige Zündzeit. Du kannst direkt weglaufen. Auf einer Kante kann die Bombe abrollen und in einen Schacht fallen. Beim Aufprall oder durch eine Explosion in der Nähe kann sie früher zünden. Die Druckwelle läuft waagerecht und senkrecht. Erde bremst sie, feste Wände halten sie auf.
+
 Die Kamera bewegt sich erst, wenn der Käfer den mittleren Bereich verlässt. Das Bild zieht dann nach. Esc hält die Kamera und die Spieleranimation an. Der Originalmodus liest Lauf-, Dreh-, Schiebe- und Ausrüstungsbilder direkt aus deinem Archiv.
 
 ## Spielen

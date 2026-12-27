@@ -16,11 +16,13 @@ I used Ghidra locally to study how the old Windows executable handled player act
 
 **Original** loads the graphics, audio and 36 maps from the tested archive. **Hybrid** combines those maps with the three new ones and uses the modern art. Both modes require your own compatible archive. Gameplay timing, enemies and physics can still differ from the 2003 game. A completed map in JuEngine demonstrates a playable route, with no guarantee of identical behavior in the older game.
 
-## Grenades in the archive campaign
+## Grenades and time bombs in the archive campaign
 
 Select grenades with **1**, face an open cell or soft soil, then press **Space**. You can dig the landing cell during the wind-up. The counter changes when the grenade leaves your hand. A grenade at rest can be picked up again. A falling grenade explodes on impact, then the blast reaches adjacent cells. Step away before it lands.
 
-The grenade clock advances every 10 ms inside the existing 120 ms world turn. This change is scoped to the Original mode. The modern caves and Hybrid mode retain their own rules.
+Pick up a time bomb and press **3**, then **Space**. You place it on your current tile. Watch the ten-second fuse and move to cover. Falling, impact and a nearby explosion can change the outcome. Pressure travels along four axes. Earth absorbs part of the blast, breakable walls stop it, and nearby charges can ignite early.
+
+Both weapons advance every 10 ms inside the existing 120 ms world turn. This change is scoped to the Original mode. The modern caves and Hybrid mode retain their own rules.
 
 ## Spielen
 
@@ -46,7 +48,7 @@ Alle drei Modi verwenden die eigenständige JuEngine-Simulation. Die Spielregeln
 
 Der Originalmodus verbindet vier Bewegungsrichtungen und den Wechsel zwischen freier und gestützter Bewegung mit den Bildfolgen des eigenen Archivs. Die Kamera folgt verzögert. Die drei Vorratsanzeigen reagieren auf Einsammeln und Verbrauch. Am Anfang einer Karte stehen acht Granaten bereit. Beim Loslassen von Enter wechselt die Waffe. Mit 1 bis 3 wählst du einen belegten Platz direkt aus. Der Bohrer auf 4 ist eine Erweiterung.
 
-Granaten laufen im Originalmodus in 10-ms-Schritten. Der übrige Spielzug dauert weiterhin 120 ms. Beim Ausholen wird das Nachbarfeld geprüft. Erst beim Abwurf sinkt der Vorrat. Auf ebenem Boden kannst du die Granate wieder aufnehmen. Beim Aufschlag trifft zuerst das Zentrum, danach folgen die Nachbarfelder. Die Spielgeschwindigkeit, die Auslösung der Animationen, die Flugbahnen und die Wirkung von Boni können vom historischen Spiel abweichen. Modern und Hybrid verwenden weiterhin das bisherige Inventar.
+Zeitbomben legst du mit 3 und der Leertaste auf deinem Feld ab. Sie können beim Aufprall oder durch eine Druckwelle vorzeitig zünden. Granaten und Zeitbomben laufen im Originalmodus in 10-ms-Schritten. Der übrige Spielzug dauert weiterhin 120 ms. Beim Ausholen wird das Nachbarfeld geprüft. Erst beim Abwurf sinkt der Vorrat. Auf ebenem Boden kannst du die Granate wieder aufnehmen. Beim Aufschlag trifft zuerst das Zentrum, danach folgen die Nachbarfelder. Die Spielgeschwindigkeit, die Auslösung der Animationen, die Flugbahnen und die Wirkung von Boni können vom historischen Spiel abweichen. Modern und Hybrid verwenden weiterhin das bisherige Inventar.
 
 ## Build und Tests
 

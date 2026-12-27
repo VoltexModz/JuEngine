@@ -220,7 +220,7 @@ internal sealed partial class GameWindow:Form
         var s=game.S;
         for(int i=first;i<game.Events.Count;i++){
             var e=game.Events[i];
-            if(kit.Original&&(e.Sound is "blast" or "blast2" or "blast3")){
+            if(kit.Original&&(e.Sound is "blast" or "blast2" or "blast3" or "wave1" or "wave2" or "wave3")){
                 double angle=VisualDraw()*(Math.Tau/32768);
                 camera.Impulse((float)(.5*Math.Sin(angle)),(float)(.5*Math.Cos(angle)));
             }
