@@ -7,6 +7,7 @@ internal static class Program
     static int Main(string[] args){
         string? Opt(string k)=>args.FirstOrDefault(x=>x.StartsWith("--"+k+"=",StringComparison.OrdinalIgnoreCase))?[(k.Length+3)..];
         string? check=Opt("verify");
+        string? import=Opt("save")??args.FirstOrDefault(a=>!a.StartsWith("--")&&a.EndsWith(".sav",StringComparison.OrdinalIgnoreCase));
         try{
             ApplicationConfiguration.Initialize();
             string root=Path.GetFullPath(Opt("assets-root")??Path.Combine(AppContext.BaseDirectory,"assets"));
@@ -17,8 +18,8 @@ internal static class Program
             string? previous=prefs.ElementAtOrDefault(1);
             string? nearby=Library.Locate(root);
             LocalFile=requested??(File.Exists(previous)?previous:nearby);
-            string modeName=Opt("assets")??(requested!=null?"original":prefs.FirstOrDefault()??(nearby!=null?"original":"modern"));
-            if(requested==null&&LocalFile==null&&Opt("assets")==null)modeName="modern";
+            string modeName=Opt("assets")??(requested!=null||import!=null?"original":prefs.FirstOrDefault()??(nearby!=null?"original":"modern"));
+            if(import==null&&requested==null&&LocalFile==null&&Opt("assets")==null)modeName="modern";
             if(!Enum.TryParse<AssetMode>(modeName,true,out var mode)||!Enum.IsDefined(mode))
                 throw new InvalidDataException("Modus muss modern, original oder hybrid sein.");
             if(LocalFile!=null)LocalFile=Path.GetFullPath(LocalFile);
@@ -49,6 +50,10 @@ internal static class Program
                     LevelDocument.Decode(LevelDocument.FromJson(File.ReadAllBytes(custom)).Encode()):
                     LevelDocument.Decode(File.ReadAllBytes(custom));
                 using var window=new GameWindow(kit,sound,root,settings,false,level);
+                if(import!=null){
+                    window.OfferSave(import);
+                    import=null;
+                }
                 Application.Run(window);
                 if(window.SwitchTo is not AssetMode target)return 0;
                 LocalFile=window.Picked;mode=target;custom=null;saveMode=true;

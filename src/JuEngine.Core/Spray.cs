@@ -43,15 +43,15 @@ internal sealed class SpraySystem(Cavern board)
     internal void Begin(){
         int direction=Field.Facing&2;
         int cell=board.Next(Field.Hero,direction);
-        if(cell<0||Field.Item[cell]>=0||Field.Ground[cell]<97&&!GrenadeSystem.Loose(Field.Ground[cell]))return;
+        if(cell<0||board.BlocksMuzzle(cell)||Field.Ground[cell]<97&&!GrenadeSystem.Loose(Field.Ground[cell]))return;
         Field.Grenades??=GrenadeClock.Standing();
-        var c=Field.Spray??=new(){EntryTime=Math.Max(0,1000-(Field.Turn-1)*Cavern.TurnMs)};
+        var c=Field.Spray??=new(){EntryTime=Field.Motion?.EntryWait??Math.Max(0,1000-(Field.Turn-1)*Cavern.TurnMs)};
         c.Direction=direction;
         c.Target=cell;
         c.Air=Free(board.Next(Field.Hero,3));
         c.Phase=0;
         c.Releasing=false;
-        c.Starting=true;
+        c.Starting=Field.ImportedLayers==null;
         c.Period=c.Clip.Duration(Random.Draw());
     }
 
@@ -62,7 +62,7 @@ internal sealed class SpraySystem(Cavern board)
         return shot;
     }
 
-    void Cast(bool entryEnded){
+    internal void Cast(bool entryEnded){
         var c=Clock;
         if(!c.Starting)c.Phase=PlayerTrack.Progress(c.Phase,Step,c.Period);
         c.Starting=false;
@@ -85,8 +85,9 @@ internal sealed class SpraySystem(Cavern board)
         board.AutoSelect();
         board.Cue("spray",Field.Hero);
         Field.Facing=c.Direction;
-        Random.Draw();
-        Random.Draw();
+        if(Field.ImportedLayers!=null&&Field.Motion is {} m)
+            board.EndImportedUse(m,53+c.Direction/2,c.Direction);
+        else{Random.Draw();Random.Draw();}
         if(c.Held&&!entryEnded){
             board.ContinueFire();
             c.Starting=false;
@@ -149,8 +150,8 @@ internal sealed class SpraySystem(Cavern board)
         }
         bool expiry=c.EntryTime==Step;
         if(c.EntryTime>0)c.EntryTime-=Step;
-        if(c.Busy)Cast(expiry);
-        else if(c.Held&&Field.Tool==1&&!Random.Busy&&Field.Bombs is not {Busy:true}&&Field.Ammo[1]>0){
+        if(c.Busy&&Field.ImportedLayers==null)Cast(expiry);
+        else if(Field.ImportedLayers==null&&c.Held&&Field.Tool==1&&!Random.Busy&&Field.Bombs is not {Busy:true}&&Field.Ammo[1]>0){
             Begin();
             c.Starting=false;
         }

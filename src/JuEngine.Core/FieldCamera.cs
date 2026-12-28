@@ -17,11 +17,11 @@ internal static class FrameMath
 
 public sealed class FieldCamera
 {
-    public float X {get;private set;}
-    public float Y {get;private set;}
-    public float Vertical {get;private set;}
-    public float SpeedX {get;private set;}
-    public float SpeedY {get;private set;}
+    [System.Text.Json.Serialization.JsonInclude] public float X {get;private set;}
+    [System.Text.Json.Serialization.JsonInclude] public float Y {get;private set;}
+    [System.Text.Json.Serialization.JsonInclude] public float Vertical {get;private set;}
+    [System.Text.Json.Serialization.JsonInclude] public float SpeedX {get;private set;}
+    [System.Text.Json.Serialization.JsonInclude] public float SpeedY {get;private set;}
     public int Left=>(int)X;
     public int Top=>(int)FrameMath.Down((double)Y+Vertical);
     // x86: 0x00415A30 — the 230 px texture scrolls independently of screen shake.
@@ -71,10 +71,10 @@ public readonly record struct Indicator(int Icon,int X,int Y,int Value,int Ancho
 
 public sealed class EquipmentDisplay
 {
-    double x,y,vx,vy;
+    [System.Text.Json.Serialization.JsonInclude] double x,y,vx,vy;
     public int X=>(int)x;
     public int Y=>(int)y;
-    public int Remaining {get;private set;}
+    [System.Text.Json.Serialization.JsonInclude] public int Remaining {get;private set;}
     // x86: 0x0041B5B0 and 0x0041B9D0 — one second of feedback for changed stock.
     public void Pulse(int draw){
         double radians=(draw&32767)*.0001916503970278427f;

@@ -13,7 +13,7 @@ public sealed class TimeBombTests
         var cells=Enumerable.Repeat((byte)255,7*7*5).ToArray();
         for(int p=0;p<49;p++)
             if(p%7 is 0 or 6||p/7 is 0 or 4 or 6)cells[p*5+2]=0;
-        var b=new Cavern(new LevelDocument(7,7,cells,[new(0,3,3),new(10,1,1)]),archive);
+        var b=IsolatedRoom.Open(new LevelDocument(7,7,cells,[new(0,3,3)]),8,archive);
         b.S.Facing=2;
         b.S.Tool=2;
         b.S.Ammo[2]=stock;

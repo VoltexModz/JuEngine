@@ -16,6 +16,7 @@ internal sealed partial class Library : IDisposable
     readonly Dictionary<string,Bitmap?> pictures=[];
     readonly Dictionary<string,(Bitmap Pixels, Rectangle[] Frames)> atlases=[];
     internal int AtlasCount=>atlases.Count;
+    internal string PackName=>archive?.PackName??"Modern";
     internal bool Original=>Mode==AssetMode.Original;
     internal static string? Locate(string root){
         string dir=Path.Combine(root,"original");

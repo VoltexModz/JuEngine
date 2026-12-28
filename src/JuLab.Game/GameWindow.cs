@@ -8,7 +8,7 @@ internal sealed partial class GameWindow:Form
 {
     static readonly Color Ink=Color.FromArgb(11,21,42), Snow=Color.FromArgb(244,248,237),
         Mint=Color.FromArgb(117,242,212), Muted=Color.FromArgb(171,201,213);
-    enum Page { Home, Stages, Records, Settings, Reset, Help }
+    enum Page { Home, Stages, Records, Settings, Reset, Help, Ranking, Save, Load, Overwrite, Import }
     Page page,returnPage;
     readonly LocalProfile profile;
     readonly ProfileStore progress;
@@ -50,6 +50,9 @@ internal sealed partial class GameWindow:Form
         kit=library;audio=sound;testing=check;assets=root;
         progress=new(storage,kit.Mode.ToString());
         profile=progress.Load();
+        saves=new(Path.Combine(storage,"saves",kit.Mode.ToString()));
+        FormClosing+=(_,e)=>{if(!e.Cancel&&!testing&&!AutoSave())e.Cancel=true;};
+        FormClosed+=(_,_)=>ClearSlots();
         index=Math.Max(0,Array.FindIndex(kit.Maps,m=>m.Name==profile.Last));
         game=new(kit.Maps[index].Data,kit.Original);
         for(int i=0;i<3;i++)audio.Volume(i,profile.Volume[i]);
@@ -77,7 +80,8 @@ internal sealed partial class GameWindow:Form
             pressed.Remove(e.KeyCode);
             heldKeys.Remove(e.KeyCode);
             if(kit.Original&&e.KeyCode==Keys.Enter&&cycleHeld){
-                if(!title&&!Ended&&!paused)selected=Cavern.CycleStock(selected,false,ref cycleHeld,game.S.Ammo);
+                // 0x00410CB0: a release still cycles stock during the death strip.
+    if(!title&&!Ended&&!paused&&(!game.Over||game.S.ImportedLayers!=null))ChooseStock(-1);
                 cycleHeld=false;
             }
         };
@@ -88,7 +92,7 @@ internal sealed partial class GameWindow:Form
             pressed.Add(e.KeyCode);
             if(!title&&!Ended&&!paused){
                 if(kit.Original&&e.KeyCode==Keys.Enter)
-                    selected=Cavern.CycleStock(selected,true,ref cycleHeld,game.S.Ammo);
+                    game.CycleKey(true,ref cycleHeld);
                 int intent=InputMask();
                 if((intent&15)!=0)queuedDir=Facing(intent);
                 if((intent&16)!=0)queuedFire=true;
@@ -97,15 +101,31 @@ internal sealed partial class GameWindow:Form
         };
         if(level!=null)LoadMap(level);
     }
-    bool Ended=>game.Won||game.Over;
+    ResultClock outcome=new();
+    RoundRoute route;
+    int previousPoints,rankSlot=-1;
+    string initials="";
+    bool closingResult;
+    int TotalPoints=>previousPoints+game.Score;
+    bool RoundWon=>kit.Original?game.Goal.Cleared:game.Won;
+    bool Ended=>kit.Original?outcome.Stage>=3:game.Won||game.LossReady;
+    void ChooseStock(int slot){
+        int first=game.Events.Count;
+        if(slot<0)game.CycleKey(false,ref cycleHeld);
+        else game.RequestStock(slot);
+        selected=game.S.Tool;
+        PlayEvents(first);
+    }
     void ClearKeys(){pressed.Clear();heldKeys.Clear();queuedDir=-1;queuedFire=false;cycleHeld=false;}
     void Pause(bool pause){
         paused=pause;if(!kit.Original)carry=0;last=clock.ElapsedMilliseconds;
         pressed.Clear();queuedDir=-1;queuedFire=false;cycleHeld=false;
         Change(Page.Home);audio.Play(pause?"open":"close");
     }
-    void LoadMap(LevelDocument? map=null){
-        customMap=map;custom=map!=null;game=new(map??kit.Maps[index].Data,kit.Original);
+    void LoadMap(LevelDocument? map=null,int previous=0){
+        outcome=new();route=default;closingResult=false;rankSlot=-1;initials="";
+        previousPoints=previous;
+        customMap=map;custom=map!=null;game=game.Restart(map??kit.Maps[index].Data);
         title=paused=scored=false;runTicks=0;Change(Page.Home);
         motion.Clear();flashes.Clear();selected=0;pressed.Clear();queuedDir=-1;queuedFire=false;cycleHeld=false;
         blend=1;carry=0;last=clock.ElapsedMilliseconds;
@@ -116,13 +136,48 @@ internal sealed partial class GameWindow:Form
     void Record(){
         if(!Ended||scored)return;
         scored=true;hover=focus=-1;
-        if(!game.Won||custom||runTicks==0)return;
-        profile.Complete(MapId(index),game.Score,runTicks);
-        int next=index+1;
-        if(next>=Count)next=Enumerable.Range(0,Count).FirstOrDefault(n=>!profile.Results.ContainsKey(MapId(n)));
-        profile.Last=MapId(next);Persist();
+        if(custom)return;
+        if(kit.Original){
+            // The profile uses stable map IDs across the entire catalogue.
+            // A route bit mask describes only its current 32-map bank.
+            uint bank=0;
+            for(int i=index&~31;i<Math.Min(Count,(index&~31)+32);i++)
+                if(profile.Results.ContainsKey(MapId(i)))bank|=1u<<(i&31);
+            route=RoundRoute.Resolve(game.Goal,Count,index,bank,TotalPoints,profile.Ranking.Rows[0].Points);
+            // 0x00405A50 only publishes a result once the exit phase is reached.
+            return;
+        }
+        CommitResult();
+    }
+    void CommitResult(){
+        if(!scored||custom)return;
+        scored=false;
+        if(kit.Original&&route is {Scene:3,Target:11}){
+            rankSlot=profile.Ranking.Enter(TotalPoints,kit.PackName);
+            profile.Ranking.Sign(rankSlot,"Spieler");
+        }
+        if(RoundWon){
+            profile.Complete(MapId(index),game.Score,Math.Max(1,runTicks));
+            int next=index+1;
+            if(next>=Count)next=Enumerable.Range(0,Count).FirstOrDefault(n=>!profile.Results.ContainsKey(MapId(n)));
+            profile.Last=MapId(next);
+        }
+        Persist();
+    }
+    void Proceed(){
+        CommitResult();
+        if(route.Scene==1){
+            index=route.Target>>16;
+            LoadMap(previous:TotalPoints);
+        }else{
+            int edit=rankSlot;
+            Home();
+            if(route.Target==11){rankSlot=edit;Change(Page.Ranking);}
+            else Change(Page.Records);
+        }
     }
     void Home(){
+        rankSlot=-1;initials="";
         index=Math.Max(0,Array.FindIndex(kit.Maps,m=>m.Name==profile.Last));
         title=true;custom=paused=scored=false;customMap=null;
         ClearKeys();Change(Page.Home);audio.Play("menu");
@@ -134,11 +189,12 @@ internal sealed partial class GameWindow:Form
     static string? DropFile(IDataObject? data){
         if(data?.GetData(DataFormats.FileDrop,false) is not string[] { Length:1 } files)return null;
         var path=files[0];
-        return Path.GetExtension(path).Equals(".stg",StringComparison.OrdinalIgnoreCase)&&File.Exists(path)
+        return (Path.GetExtension(path).Equals(".stg",StringComparison.OrdinalIgnoreCase)||Path.GetExtension(path).Equals(".sav",StringComparison.OrdinalIgnoreCase))&&File.Exists(path)
             ?Path.GetFullPath(path):null;
     }
     void ImportArchive(IDataObject? data){
         if(DropFile(data) is not string path)return;
+        if(path.EndsWith(".sav",StringComparison.OrdinalIgnoreCase)){OfferSave(path);return;}
         try{
             using var candidate=new Library(assets,AssetMode.Original,path);
             candidate.ValidateScene();
@@ -177,11 +233,31 @@ internal sealed partial class GameWindow:Form
         last=now;Invalidate();
     }
     void Elapse(int elapsed){
+        if(!title&&!paused&&kit.Original&&Ended&&!custom&&page==Page.Home){
+            carry+=elapsed;
+            while(carry>=10){
+                carry-=10;
+                outcome.Step(game.Goal,10,!closingResult);
+                if(outcome.Finished){Proceed();break;}
+            }
+            return;
+        }
         if(!title&&!paused&&!Ended){
+            if(kit.Original){
+                carry+=elapsed;
+                while(carry>=10&&!Ended){
+                    int mask=InputMask();
+                    if(queuedDir>=0&&(mask&15)==0)mask|=1<<queuedDir;
+                    if(queuedFire)mask|=16;
+                    queuedDir=-1;queuedFire=false;
+                    carry-=10;
+                    Present(mask,selected==3?3:-1);
+                }
+                return;
+            }
             while(elapsed>0&&!Ended){
                 int slice=(int)Math.Min(Cavern.TurnMs-carry,elapsed);
                 carry+=slice;elapsed-=slice;
-                if(kit.Original)Present(slice);
                 if(Ended)break;
                 if(carry<Cavern.TurnMs)break;
                 int mask=InputMask();
@@ -195,7 +271,6 @@ internal sealed partial class GameWindow:Form
         var s=game.S;
         int from=s.Hero;int oldHealth=s.Health,oldShield=s.Shield;
         var prior=(int[])s.Item.Clone();
-        var inventory=(s.Ammo[0],s.Ammo[1],s.Ammo[2]);
         game.BeginTurn(cmd);if(kit.Original)selected=s.Tool;runTicks=s.Turn*Cavern.TurnMs/10;
         motion.Clear();
         if(from!=s.Hero&&Math.Abs(from%s.Width-s.Hero%s.Width)+Math.Abs(from/s.Width-s.Hero/s.Width)==1)
@@ -208,7 +283,6 @@ internal sealed partial class GameWindow:Form
                 if(old>=0&&prior[old]==kind&&s.Item[old]!=kind){motion[i]=(old,kind);break;}
             }
         }
-        if(kit.Original)AnimateAction(from,inventory);
         foreach(var k in flashes.Where(e=>s.Turn-e.Value>2).Select(e=>e.Key).ToList())flashes.Remove(k);
         PlayEvents(0);
         if(s.Turn%73==0)audio.Play((s.Turn/73%4) switch{0=>"drop",1=>"wings",2=>"insect",_=>"torch"},s.Turn%3==0?.48f:-.36f);
@@ -231,8 +305,8 @@ internal sealed partial class GameWindow:Form
     }
 
     void FinishStep(int oldHealth){
-        if(game.S.Health<=20&&game.S.Health>0&&oldHealth>20)audio.Play("warning");
-        if(game.Won)audio.Play("exit");
+        if(!kit.Original&&game.S.Health<=20&&game.S.Health>0&&oldHealth>20)audio.Play("warning");
+        if(Ended&&RoundWon)audio.Play("exit");
         Record();
     }
     void Persist()=>progress.Save(profile);
@@ -250,6 +324,16 @@ internal sealed partial class GameWindow:Form
         returnPage=page;Change(Page.Settings);
     }
     void Navigate(Keys key,bool reverse=false){
+        if(SaveKey(key))return;
+        if(page==Page.Ranking&&rankSlot>=0){
+            if(key is Keys.Enter or Keys.Escape){Action(8);return;}
+            if(key==Keys.Back&&initials.Length>0)initials=initials[..^1];
+            else if(initials.Length<12){
+                if(key is >=Keys.A and <=Keys.Z or >=Keys.D0 and <=Keys.D9)initials+=(char)key;
+                else if(key==Keys.Space&&initials.Length>0)initials+=" ";
+            }
+            Invalidate();return;
+        }
         if(kit.Original&&page==Page.Stages&&key is Keys.Left or Keys.Right){
             Action(key==Keys.Left?1:2);return;
         }
@@ -269,9 +353,10 @@ internal sealed partial class GameWindow:Form
             if(!title&&key==Keys.R){Action(5);return;}
             if(!title&&!Ended&&key==Keys.P){Action(7);return;}
             if(!title&&!paused&&!Ended){
+                if(game.Over)return;
                 if(key is >=Keys.D1 and <=Keys.D4){
                     int slot=(int)key-(int)Keys.D1;
-                    selected=kit.Original?Cavern.SelectStock(selected,slot,game.S.Ammo):slot;
+                    if(kit.Original&&slot<3)ChooseStock(slot);else selected=slot;
                 }
                 return;
             }
@@ -289,6 +374,8 @@ internal sealed partial class GameWindow:Form
     }
     void Action(int i){
         if(i<0)return;
+        if(i is >=50 and <=54&&page is Page.Save or Page.Load){PickSlot(i-50);return;}
+        if(i is 5 or 6&&kit.Original&&!title&&Ended)CommitResult();
         audio.Play(i is 6 or 8?"back":"click");
         if(i>=100&&i<100+Count){index=i-100;LoadMap();return;}
         if(i>=30&&i<=35){
@@ -298,6 +385,7 @@ internal sealed partial class GameWindow:Form
         switch(i){
             case 0:
                 if(!title&&paused&&!Ended){Pause(false);break;}
+                if(!title&&Ended&&kit.Original&&!custom){closingResult=true;break;}
                 if(!title&&game.Won&&!custom){
                     if(index==Count-1){Home();Change(Page.Records);break;}
                     index++;
@@ -312,9 +400,26 @@ internal sealed partial class GameWindow:Form
             case 3:Options();break;
             case 4:OpenEditor();break;
             case 5:LoadMap(custom?customMap:null);break;
-            case 6:Home();break;
+            case 6:if(AutoSave())Home();break;
+            case 45:ChooseSave();break;
+            case 46:if(page==Page.Import&&pendingImport!=null)ApplySlot(pendingImport);break;
+            case 41:OpenSlots(true);break;
+            case 42:OpenSlots(false);break;
+            case 43:if(!ContinueSlot(0))OpenSlots(false);break;
+            case 44:
+                if(page==Page.Overwrite&&SaveSlot(confirmSlot,true))LeaveSlots();
+                break;
             case 7:Pause(!paused);break;
-            case 8:Change(page==Page.Reset?Page.Records:page==Page.Settings?returnPage:Page.Home);break;
+            case 16:rankSlot=-1;Change(Page.Ranking);break;
+            case 8:
+                if(page==Page.Import){CancelImport();break;}
+                if(page==Page.Overwrite){Change(Page.Save);focus=50+confirmSlot;break;}
+                if(page is Page.Save or Page.Load){LeaveSlots();break;}
+                if(page==Page.Ranking&&rankSlot>=0){
+                    if(!string.IsNullOrWhiteSpace(initials))profile.Ranking.Sign(rankSlot,initials);
+                    rankSlot=-1;Persist();Home();break;
+                }
+                Change(page is Page.Reset or Page.Ranking?Page.Records:page==Page.Settings?returnPage:Page.Home);break;
             case 9:ChooseMode();break;
             case 10:Change(Page.Stages);break;
             case 11:Change(Page.Records);break;

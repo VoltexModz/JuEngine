@@ -1,4 +1,5 @@
 using System.Text.Json;
+using JuEngine.Core;
 
 namespace JuEngine;
 
@@ -8,6 +9,7 @@ internal sealed class LocalProfile
 {
     [System.Text.Json.Serialization.JsonRequired]
     public int Version { get; set; }=1;
+    public HighScores Ranking {get;set;}=new();
     public string Last { get; set; }="";
     public Dictionary<string,ScoreEntry> Results { get; set; }=new();
     public int[] Volume {get;set;}=[80,60,55];
@@ -21,8 +23,8 @@ internal sealed class LocalProfile
         Results.TryGetValue(name,out var old);
         Results[name]=new(Math.Min((old?.Wins??0)+1,100000000),Math.Max(old?.BestScore??0,score),Math.Min(old?.FastestTicks??int.MaxValue,ticks));
     }
-    public void Clear(){Results.Clear(); Last="";}
-    internal bool Valid()=>Version==1 && Last is {Length: <=256} && Results is {Count: <=4096}
+    public void Clear(){Results.Clear(); Last=""; Ranking=new();}
+    internal bool Valid()=>Ranking?.Valid()==true && Version==1 && Last is {Length: <=256} && Results is {Count: <=4096}
         && Results.All(p=>p.Key.Length is >0 and <=256 && p.Value is {Wins: >0 and <=100000000, BestScore: >=0, FastestTicks: >0})
         && Layout is >=0 and <=2 && Volume is {Length:3} && Volume.All(n=>n>=0 && n<=100);
 }

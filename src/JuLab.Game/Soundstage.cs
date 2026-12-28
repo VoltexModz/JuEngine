@@ -19,6 +19,7 @@ internal sealed class Soundstage : IWaveProvider,IDisposable
     WaveOutEvent? device;
     public WaveFormat WaveFormat{get;}=new(44100,16,2);
     public int Count=>audio.Count;
+    internal bool HasSound(string name)=>audio.TryGetValue(name,out var samples)&&samples.Length>0;
     public string? Error{get;private set;}
     public Soundstage(Library kit){
         Dictionary<string,string> files=new(){
@@ -28,7 +29,7 @@ internal sealed class Soundstage : IWaveProvider,IDisposable
             ["pickup"]="PlayerBombGet",["portal"]="GateWork",["power"]="PlayerColaIn",["throw"]="PlayerBombDrop",
             ["push"]="Push0_01",["rock"]="RockFall",["impact"]="WeightFall",["drink"]="PlayerColaDrink",
             ["switch"]="PlayerWeapChng",["tick"]="MineTick",["bite"]="PlayerEatEat",["hurt"]="PlayerCrySmall",
-            ["lost"]="PlayerCryDead",["win"]="LevelPassed",["defeat"]="Monster1Death1",["drop"]="WaterDrop1",
+            ["lost"]="PlayerCrySmall",["win"]="LevelPassed",["defeat"]="Monster1Death1",["drop"]="WaterDrop1",
             ["exit"]="LvlOut",["door"]="DoorUp",["insect"]="Monster1Amb2",["torch"]="AmbTorch01",
             ["warning"]="MenuWarn",["time"]="BonusTimeIn",["spore"]="BioNew",["fizz"]="PlayerColaAmb01",["wings"]="Monster1Amb1"
         };
@@ -36,17 +37,32 @@ internal sealed class Soundstage : IWaveProvider,IDisposable
             files["blast2"]="BombExplode2";files["blast3"]="BombExplode3";
             files["roll2"]="Push0_02";files["roll3"]="Push0_03";
             files["empty"]="PlayerBombDropNo";files["cough"]="PlayerCryCoughSmall";
-            files["protected"]="PlayerColaStrike";
+            files["fatalCough"]="PlayerCryCough";files["lowEnergy"]="LvlOut";
+            files["deadHit"]="PlayerCryDead";
+            files["protected"]="PlayerColaStrike";files["shieldOut"]="PlayerColaOut";
             files["timerA"]="BBombTick1";files["timerB"]="BBombTick2";
-            files["bigBlast"]="BBombExplode";
+            files["bioHit"]="BioStrike";files["colaHit"]="ColaStrike";
+            files["stockHit"]="BombsExplode";files["bonusHit"]="BonusExplode";
+            files["bombBonus"]="BBombBonusExplode";files["bigBlast"]="BBombExplode";
             files["spray"]="FBallFire";
             files["defeat2"]="Monster1Death2";files["defeat3"]="Monster1Death3";
+            files["greenStrike"]="Monster1Strike";files["blueStrike"]="Monster2Strike";
+            files["mineArm"]="MineRot";files["crush"]="PlayerCryBig";
+            files["weight1"]="Push1_01";files["weight2"]="Push1_02";files["weight3"]="Push1_03";
+            files["glass1"]="Push2_01";files["glass2"]="Push2_02";files["glass3"]="Push2_03";
             files["mineHit"]="MineStrike";files["bottleHit"]="BottleStrike";
             for(int i=1;i<=3;i++){
                 files["blueDeath"+i]="Monster2Death"+i;
                 files["gemBreak"+i]="TreasureDiamondBreak0"+i;
+                files["coinBreak"+i]="TreasureCoinBreak0"+i;
+                files["coinFall"+i]="TreasureCoinFall0"+i;
+    files["gemFall"+i]="TreasureDiamondFall0"+i;
             }
-            for(int i=1;i<=4;i++)files["fly"+i]="PlayerFly0"+i;
+            for(int i=1;i<=4;i++){
+                files["fly"+i]="PlayerFly0"+i;
+                files["foot"+i]="PlayerStep0"+i;
+                files["colaAmb"+i]="PlayerColaAmb0"+i;
+            }
         }
         foreach(var (name,original) in files){
             var bytes=kit.Sound(name,original,name is "menu" or "level");

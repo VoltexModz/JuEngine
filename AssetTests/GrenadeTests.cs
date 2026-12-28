@@ -12,7 +12,7 @@ public sealed class GrenadeTests
         for(int p=0;p<49;p++)if(p%7 is 0 or 6||p/7 is 0 or 4 or 6)cells[p*5+2]=0;
         if(gap)cells[32*5+2]=255;
         cells[39*5+2]=0;
-        return new(new LevelDocument(7,7,cells,[new(0,3,3),new(10,1,1)]),true);
+        return IsolatedRoom.Open(new LevelDocument(7,7,cells,[new(0,3,3)]),8,true);
     }
     static void Pass(Cavern b,int ms,int batch=120){
         while(ms>0){
@@ -73,6 +73,7 @@ public sealed class GrenadeTests
         var b=Room(false);
         b.S.Ground[destination]=255;
         b.S.Ammo[1]=1;
+        b.S.Facing=dir; // isolate firing from the turn animation
         b.Advance(new(dir,true));
         b.Advance(new((dir+1)%4,true,1));
         Assert.Equal(dir,b.S.Facing);
@@ -88,22 +89,31 @@ public sealed class GrenadeTests
     [InlineData(68)]
     public void HardSurfaceRejectsWindup(byte wall){
         var b=Room();
-        b.S.Ground[25]=wall;
+        b.S.Ground[25]=wall;b.S.Facing=2;
         b.Advance(new(2,true));
-        Assert.Null(b.S.Grenades);
+        Assert.NotNull(b.S.Grenades); // the clock also drives the hero
+        Assert.False(b.S.Grenades.Busy);
+        Assert.Empty(b.S.Grenades.Rounds);
+        Assert.Empty(b.S.Grenades.Effects);
         Assert.Equal(8,b.S.Ammo[0]);
     }
 
     [Fact]
     public void EmptyAndOutOfBoundsCannotSpend(){
         var b=Room();
-        b.S.Ammo[0]=0;
+        b.S.Ammo[0]=0;b.S.Facing=2;
         b.Advance(new(2,true));
         Assert.Contains(b.Events,e=>e.Sound=="empty");
-        Assert.Null(b.S.Grenades);
-        b.S.Hero=21;b.S.Ammo[0]=1;
+        Assert.NotNull(b.S.Grenades); // the clock also drives the hero
+        Assert.False(b.S.Grenades.Busy);
+        Assert.Empty(b.S.Grenades.Rounds);
+        Assert.Empty(b.S.Grenades.Effects);
+        b=Room();b.S.Hero=21;b.S.Ammo[0]=1;b.S.Facing=0;
         b.Advance(new(0,true));
-        Assert.Null(b.S.Grenades);
+        Assert.NotNull(b.S.Grenades); // the clock also drives the hero
+        Assert.False(b.S.Grenades.Busy);
+        Assert.Empty(b.S.Grenades.Rounds);
+        Assert.Empty(b.S.Grenades.Effects);
         Assert.Equal(1,b.S.Ammo[0]);
     }
 

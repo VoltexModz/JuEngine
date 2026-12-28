@@ -1,3 +1,4 @@
+using JuEngine.Core;
 namespace JuEngine;
 
 internal sealed partial class GameWindow
@@ -9,15 +10,46 @@ internal sealed partial class GameWindow
             case Page.Home when title:
                 foreach(var row in ClassicButtons())yield return row;
                 break;
+            case Page.Import:
+                yield return Button(46,111,340,"Spielen");
+                yield return Button(8,111,397,"Abbrechen");
+                break;
+            case Page.Save:
+            case Page.Load:
+                for(int slot=page==Page.Save?1:0;slot<=4;slot++){
+                    var data=slots[slot];
+                    string label=slot==0?"Auto":"Platz "+slot;
+                    yield return (50+slot,new(92,162+slot*57,277,46),label);
+                }
+                if(page==Page.Load){
+                    yield return (45,new(92,465,154,42),"Datei öffnen");
+                    yield return (8,new(253,465,116,42),"Zurück");
+                }else yield return Button(8,104,465,"Zurück");
+                break;
+            case Page.Overwrite:
+                yield return Button(8,117,344,"Abbrechen");
+                yield return Button(44,426,344,"Ersetzen");
+                break;
             case Page.Home when paused||Ended:
-                yield return Button(0,274,286,paused?"Weiterspielen":!game.Won||custom?"Nochmal":index+1==Count?"Punkte":"Weiter");
-                if(paused||game.Won)yield return Button(5,274,336,"Neustart");
+                if(paused&&CanSave){
+                    yield return Button(0,274,268,"Weiterspielen");
+                    yield return Button(42,143,322,"Laden");
+                    yield return Button(41,405,322,"Speichern");
+                    yield return Button(5,143,375,"Neustart");
+                    yield return Button(3,405,375,"Optionen");
+                    yield return Button(6,274,428,"Hauptmenü");
+                    break;
+                }
+                yield return Button(0,274,286,paused?"Weiterspielen":custom?"Nochmal":route.Scene==1?"Weiter":route.Target==11?"Eintragen":"Punkte");
+                if(paused||RoundWon||!custom)yield return Button(5,274,336,"Neustart");
                 yield return Button(3,274,386,"Optionen");
                 yield return Button(6,274,436,"Hauptmenü");
                 break;
             case Page.Stages:
                 yield return Button(100+pageStart,175,190,"Spielen");
                 yield return Button(11,175,240,"Punkte");
+                yield return Button(42,175,290,"Laden");
+                yield return Button(43,175,340,"Fortsetzen");
                 yield return Button(8,175,415,"Zurück");
                 yield return (1,new(441,262,42,45),"‹");
                 yield return (2,new(720,262,42,45),"›");
@@ -36,10 +68,14 @@ internal sealed partial class GameWindow
             case Page.Records:
                 for(int i=pageStart;i<Math.Min(Count,pageStart+3);i++)
                     yield return Button(100+i,100,189+(i-pageStart)*72,NameAt(i));
+                yield return Button(16,100,407,"Bestenliste");
                 yield return (1,new(429,407,48,42),"‹");
                 yield return (2,new(639,407,48,42),"›");
                 yield return Button(8,100,477,"Zurück");
                 yield return Button(14,439,477,"Löschen");
+                break;
+            case Page.Ranking:
+                yield return Button(8,274,477,rankSlot<0?"Zurück":"Speichern");
                 break;
             case Page.Reset:
                 yield return Button(8,117,344,"Abbrechen");
@@ -64,12 +100,41 @@ internal sealed partial class GameWindow
             Label(g,audio.Error??message,407,561,15,Color.FromArgb(62,41,9),true,true);
         }
         switch(page){
+
+            case Page.Import:
+                Pill(g,new(163,127,474,34),Bark,14);
+                TextAt("Originalspielstand",400,128,20,true);
+                Pill(g,new(90,165,294,350),Charcoal,18);
+                TextAt("Beetle Ju",237,207,24,true);
+                TextAt("BJSV   ·   Version 5",237,249,17);
+                TextAt("Ohne Zusatzdatei",237,279,17);
+                SlotDetails(g);
+                Note("Enter startet die Runde   ·   Esc bricht ab");
+                break;
+            case Page.Save:
+            case Page.Load:
+                Pill(g,new(163,127,474,34),Bark,14);
+                TextAt(page==Page.Save?"Spiel speichern":"Spiel laden",400,128,20,true);
+                if(page==Page.Save){
+                    Pill(g,new(92,162,277,46),Charcoal,11);
+                    TextAt("Automatik   ·   reserviert",230,173,16);
+                }
+                SlotDetails(g);
+                Note(saveNotice.Length>0?saveNotice:"↑  ↓  Platz wählen    ·    Enter bestätigen    ·    Esc zurück");
+                break;
+            case Page.Overwrite:
+                Pill(g,new(92,172,616,245),Charcoal,22);
+                TextAt("Platz "+confirmSlot+" überschreiben?",400,206,25,true);
+                TextAt("Der bisherige Spielstand wird ersetzt.",400,265,18);
+                Note(saveNotice.Length>0?saveNotice:"Esc   ·   Abbrechen");
+                break;
             case Page.Home:
                 using(var shade=new SolidBrush(Color.FromArgb(120,12,6,0)))g.FillRectangle(shade,0,0,800,600);
-                Pill(g,new(208,151,384,352),Charcoal,22);
-                TextAt(paused?"Pause":game.Won?"Geschafft!":"Spiel vorbei",400,168,29,true);
+                if(paused&&CanSave)Pill(g,new(115,142,570,354),Charcoal,22);
+                else Pill(g,new(208,151,384,352),Charcoal,22);
+                TextAt(paused?"Pause":RoundWon?"Geschafft!":"Spiel vorbei",400,168,29,true);
                 TextAt(LevelTitle,400,217,18);
-                TextAt($"{game.Score} Punkte     ·     {Duration(runTicks)}",400,246,16,true);
+                TextAt($"{TotalPoints} Punkte     ·     {Duration(runTicks)}",400,paused&&CanSave?239:246,16,true);
                 break;
             case Page.Stages:
                 Pill(g,new(429,139,341,355),Charcoal,22);
@@ -81,14 +146,10 @@ internal sealed partial class GameWindow
                 }
                 g.DrawImage(image,487,205,224,168);
                 TextAt($"{pageStart+1} / {Count}",600,384);
-                TextAt("Original",600,426,18,true);
-                TextAt("←  →   Karte wählen",288,306);
-                TextAt("Enter   ·   Spielen",288,340);
-                var result=profile.Results.GetValueOrDefault(MapId(pageStart));
-                TextAt(result==null?"Noch offen":$"{result.BestScore} Punkte",288,374,16,true);
+                TextAt(kit.PackName,600,426,18,true);
                 Pill(g,new(160,469,257,42),Charcoal,10);
                 TextAt($"{Completed} von {Count} geschafft",289,477,15,true);
-                Note("Enter   ·   Spielen       Esc   ·   Zurück");
+                Note("←  →  Karte    ·    F5 Laden    ·    F6 Automatik    ·    Esc Zurück");
                 break;
             case Page.Settings:
                 Header("Optionen");
@@ -102,6 +163,22 @@ internal sealed partial class GameWindow
                     TextAt(profile.Volume[i]+" %",558,y+6,18);
                 }
                 Note("Paketwechsel beendet die laufende Runde");
+                break;
+            case Page.Ranking:
+                Pill(g,new(166,127,468,40),Bark,13);
+                TextAt(rankSlot<0?"Bestenliste":"Neuer Eintrag",400,132,21,true);
+                for(int rank=1;rank<=HighScores.Capacity;rank++){
+                    int slot=HighScores.Capacity-rank;
+                    var record=profile.Ranking.Rows[slot];
+                    int y=176+(rank-1)*40;
+                    bool typing=rankSlot==slot;
+                    Pill(g,new(102,y,596,36),typing?Bark:Charcoal,10);
+                    TextAt(rank+".",138,y+6,17,true);
+                    TextAt(typing?initials+"_":record.Name,268,y+6,17,typing);
+                    TextAt(record.Points.ToString(),469,y+6,17,true);
+                    TextAt(record.Pack,604,y+6,16);
+                }
+                Note(rankSlot<0?"Sechs beste Ergebnisse   ·   Esc zurück":"Name eingeben   ·   Enter speichert   ·   Ohne Eingabe gilt Spieler");
                 break;
             case Page.Records:
                 Header("Punkte");
@@ -133,7 +210,16 @@ internal sealed partial class GameWindow
         foreach(var row in ArchiveControls()){
             bool hot=focus==row.Id||focus<0&&first==row.Id;
             var r=row.Bounds;
-            if(r.Width==252){
+            if(row.Id==45||page==Page.Load&&row.Id==8){
+                Pill(g,r,hot?Color.FromArgb(214,143,30,17):Charcoal,11);
+                TextAt(row.Caption,r.X+r.Width/2,r.Y+8,17,hot);
+            }else if(row.Id is >=50 and <=54){
+                int num=row.Id-50;
+                Pill(g,r,hot?Color.FromArgb(214,143,30,17):Charcoal,11);
+                Label(g,row.Caption,r.X+14,r.Y+11,16,Gold,true);
+                var info=slots[num];
+                Label(g,info?.Snapshot.Level??(occupied[num]?"Defekt":"Leer"),r.X+184,r.Y+11,16,Snow,true,true);
+            }else if(r.Width==252){
                 kit.Stamp(g,"Menu1",hot?38:33,r.X,r.Y,false);
                 kit.Caption(g,row.Caption,r.X+121,r.Y+21,hot);
             }else{

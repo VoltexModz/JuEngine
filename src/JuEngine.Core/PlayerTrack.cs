@@ -12,8 +12,8 @@ public readonly record struct PlayerClip(int Id,bool Air)
         <4=>Air?5:1,4 or 6 or 10 or 11=>Air?5:10,5=>5,
         7=>Air?1:3,8=>Air?5:4,9=>Air?1:6,
         >=12 and <=15=>6,>=16 and <=19=>5,
-        25=>9,26=>10,27=>8,51 or 52=>6,53 or 54=>4,55=>6,56=>3,
-        57=>9,59=>12,>=64 and <=71=>4,>=72 and <=75=>6,
+        25=>9,26=>10,27=>8,28 or 29=>1,30=>12,35 or 36=>21,37=>22,38=>1,50=>11,51 or 52=>6,53 or 54=>4,55=>6,56=>3,
+        57=>9,59 or 61=>12,>=64 and <=71=>4,>=72 and <=79=>6,
         _=>throw new ArgumentOutOfRangeException(nameof(Id))
     };
     // x86: 0x00412580 — the top of a duration range is exclusive.
@@ -37,8 +37,12 @@ public readonly record struct PlayerClip(int Id,bool Air)
     // x86: 0x00412EC0 — standing on a support selects the ground variant.
     public int Pose(int frame){
         int i=Math.Clamp(frame,0,Length-1);
+        // Reversing in transit uses the same art as turning at rest.
+        if(Id is >=76 and <=79)return new PlayerClip(Id-4,Air).Pose(i);
         switch(Id){
             case <4:return Standing(Id,Air)+i;
+            case 28:case 29:return 0;
+            case 30:return 94+i;
             case 4:case 6:return (Air?Standing(Id-4,true):241+(Id-4)*5)+i;
             case 5:return 211+i;
             case 7:return Air?142:230+i;
@@ -49,6 +53,11 @@ public readonly record struct PlayerClip(int Id,bool Air)
             case 25:return 46+i;
             case 26:return 53+Math.Min(2,Math.Abs(i-4)/2);
             case 27:return 55+i;
+        // 0x00412EC0. A short recoil repeats three times before settling.
+        case 35:case 36:return 63+Math.Clamp(Math.Min(i%7,5-i%7),0,2);
+        case 37:return 63+Math.Min(i,20);
+        case 38:return 83;
+        case 50:return i<4?79-2*i:69+i;
             case >=51 and <=54:
                 int side=(Id-51)&1;
                 if(i==0&&Id<=52)return ThrowStart(side*2,Air);
@@ -56,7 +65,7 @@ public readonly record struct PlayerClip(int Id,bool Air)
             case 55:return i<2?311+i:37+i;
             case 56:return 43+i;
             case 57:return i<4?84+i:212+i;
-            case 59:return i<8?222+i:94+i;
+            case 59:case 61:return i<8?222+i:94+i;
             case >=64 and <=71:
                 int leg=(Id-64)%4;
                 if(Air){
@@ -78,12 +87,12 @@ public readonly record struct PlayerClip(int Id,bool Air)
 
 public sealed class PlayerTrack
 {
-    uint random;
-    int direction,request;
-    bool airborne;
-    public PlayerClip Clip {get;private set;}
-    public int Period {get;private set;}
-    public float Phase {get;private set;}
+    [System.Text.Json.Serialization.JsonInclude] uint random;
+    [System.Text.Json.Serialization.JsonInclude] int direction,request;
+    [System.Text.Json.Serialization.JsonInclude] bool airborne;
+    [System.Text.Json.Serialization.JsonInclude] public PlayerClip Clip {get;private set;}
+    [System.Text.Json.Serialization.JsonInclude] public int Period {get;private set;}
+    [System.Text.Json.Serialization.JsonInclude] public float Phase {get;private set;}
     public int Image=>Clip.Pose((int)Phase);
     public void Reset(int facing,bool air,uint initial=7){
         random=initial;

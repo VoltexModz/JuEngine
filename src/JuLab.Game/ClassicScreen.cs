@@ -5,8 +5,8 @@ namespace JuEngine;
 
 internal sealed partial class GameWindow
 {
-    readonly FieldCamera camera=new();
-    readonly PlayerTrack protagonist=new();
+    FieldCamera camera=new();
+    PlayerTrack protagonist=new();
     EquipmentDisplay[] badges=[];
     int shieldPulse;
     uint visualSeed;
@@ -28,53 +28,42 @@ internal sealed partial class GameWindow
         visualSeed=unchecked(visualSeed*1664525u+1013904223u);
         return (int)(visualSeed&32767);
     }
-    void AnimateAction(int from,(int A,int B,int C) inventory){
+    Point GridPosition(int i,int kind){
         var s=game.S;
-        string? cue=null;
-        bool pushing=false;
-        foreach(var e in game.Events){
-            switch(e.Sound){
-                case "throw":case "fizz":case "tick":case "portal":case "drink":
-                    cue=e.Sound;
-                    if(cue=="drink")shieldPulse=1000;
-                    break;
-                case "push":pushing=true;break;
-            }
+        if(kind==0&&s.Motion is {} m)
+            return new(80*(i%s.Width)+m.DX4/4,80*(i/s.Width)+m.DY4/4);
+        return new(80*(i%s.Width),80*(i/s.Width));
+    }
+    void Present(int mask,int slot){
+        const int elapsed=10;
+        if(game.Won||outcome.Stage>=2){
+            outcome.Step(game.Goal,elapsed);
+            if(Ended)FinishStep(game.S.Health);
+            return;
         }
-        if(s.Ammo[0]!=inventory.A)badges[0].Pulse(VisualDraw());
-        if(s.Ammo[1]!=inventory.B)badges[1].Pulse(VisualDraw());
-        if(s.Ammo[2]!=inventory.C)badges[2].Pulse(VisualDraw());
-        protagonist.Intent(s.Facing,Unsupported(s,s.Hero),s.Hero!=from&&cue!="portal",pushing,cue);
-    }
-    Point Interpolate(int i,int kind,double amount){
-        int width=game.S.Width,x=i%width,y=i/width;
-        if(!motion.TryGetValue(i,out var m)||m.kind!=kind)return new(80*x,80*y);
-        int Axis(int last,int next)=>(int)Math.Round(80*(last+(next-last)*amount));
-        return new(Axis(m.from%width,x),Axis(m.from/width,y));
-    }
-    // Sample the position once per elapsed interval. Paint and preview never tick the view.
-    void Present(int elapsed){
-        var p=Interpolate(game.S.Hero,0,carry/(double)Cavern.TurnMs);
+        var s=game.S;
+        var p=GridPosition(s.Hero,0);
         camera.Follow(elapsed,p.X+40,p.Y+40);
-        protagonist.Step(elapsed);
-        var s=game.S;
-        if(!Ended&&s.Grenades is {} clock){
-            int before=game.Events.Count,health=s.Health,ammo=s.Ammo[0];
-            bool casting=clock.Busy,placing=s.Bombs is {Busy:true};
-            int charges=s.Ammo[2],spray=s.Ammo[1];
-            bool spraying=s.Spray is {Busy:true};
-            game.HoldSpray((InputMask()&16)!=0);
-            game.AdvanceWeapons(elapsed);
-            if(casting&&!clock.Busy||placing&&s.Bombs is {Busy:false}||spraying&&s.Spray is {Busy:false}||spray!=s.Ammo[1]){
-                selected=s.Tool;
-                protagonist.Reset(s.Facing,Unsupported(s,s.Hero));
-            }
-            if(ammo!=s.Ammo[0])badges[0].Pulse(VisualDraw());
-            if(spray!=s.Ammo[1])badges[1].Pulse(VisualDraw());
-            if(charges!=s.Ammo[2])badges[2].Pulse(VisualDraw());
-            PlayEvents(before);
-            if(Ended||s.Health!=health)FinishStep(health);
+        int hp=s.Health,shield=s.Shield,turn=s.Turn;
+        var ammo=(s.Ammo[0],s.Ammo[1],s.Ammo[2]);
+        game.HoldSpray((InputMask()&16)!=0);
+        game.AdvanceControls(elapsed,mask,slot);
+        outcome.Step(game.Goal,elapsed);
+        selected=s.Tool;
+        runTicks=s.Motion!.ActiveMs/10;
+        if(s.Ammo[0]!=ammo.Item1)badges[0].Pulse(VisualDraw());
+        if(s.Ammo[1]!=ammo.Item2)badges[1].Pulse(VisualDraw());
+        if(s.Ammo[2]!=ammo.Item3)badges[2].Pulse(VisualDraw());
+        if(game.Events.Exists(e=>e.Sound=="drink")){
+            shieldPulse=1000;
+            protagonist.Intent(s.Facing,Unsupported(s,s.Hero),false,false,"drink");
+        }else if(shieldPulse>0)protagonist.Step(elapsed);
+        PlayEvents(0);
+        if(turn!=s.Turn){
+            if(s.Turn%73==0)audio.Play((s.Turn/73%4) switch{0=>"drop",1=>"wings",2=>"insect",_=>"torch"},s.Turn%3==0?.48f:-.36f);
+            if(shield>0&&s.Shield==0&&!game.Events.Exists(e=>e.Sound=="shieldOut"))audio.Play("time");
         }
+        if(Ended||hp!=s.Health)FinishStep(hp);
         foreach(var badge in badges)badge.Step(elapsed);
         shieldPulse=Math.Max(0,shieldPulse-elapsed);
         visualTime=(int)((visualTime+(long)elapsed)%1000000000);
@@ -95,7 +84,15 @@ internal sealed partial class GameWindow
         if(!title&&page==Page.Home){
             ClassicField(g,visualTime/93);
             ClassicCounters(g);
-            if(paused||Ended)ArchivePage(g);
+            if(outcome.Stage==4){
+                using var curtain=new SolidBrush(Color.FromArgb(Math.Clamp(outcome.Timer,0,255),0,0,0));
+                g.FillRectangle(curtain,0,0,800,600);
+            }else if(paused||Ended)ArchivePage(g);
+            else if(outcome.Stage==2){
+                Pill(g,new(213,241,374,116),Charcoal,18);
+                Label(g,"Geschafft!",400,255,28,Gold,true,true);
+                Label(g,$"{TotalPoints} Punkte",400,301,21,Snow,true,true);
+            }
             return;
         }
         Bitmap wall=kit.Picture("stone")!;
@@ -117,7 +114,7 @@ internal sealed partial class GameWindow
         kit.Stamp(g,"Player",310,0,0);
         g.Restore(state);
         Pill(g,new(448,401,147,41),Color.FromArgb(232,75,35,16),12);
-        Label(g,"JuEngine  0.8.6",521,410,15,Gold,true,true);
+        Label(g,"JuEngine  0.9.12",521,410,15,Gold,true,true);
         Panel(6);Panel(7);
         string hint=focus switch{
             4=>"Karten bauen und testen",11=>"Ergebnisse und Bestzeiten",13=>"Steuerung und Spielhilfe",
@@ -130,8 +127,8 @@ internal sealed partial class GameWindow
         var s=game.S;
         void Icon(int number)=>kit.Stamp(g,"GameScr",number,0,0);
         Icon(18);Icon(10);
-        kit.Digits(g,s.Score,64,53,1);
-        kit.Digits(g,s.Health,64,113,1);
+        kit.Digits(g,TotalPoints,64,53,1);
+        if(!game.EnergyHidden)kit.Digits(g,game.EnergyPercent,64,113,1);
         Icon(game.Blue>0?13:12);Icon(game.Green>0?16:15);
         kit.Digits(g,game.Blue,761,62,game.Blue>0?2:4,true);
         kit.Digits(g,game.Green,761,113,game.Green>0?3:4,true);
@@ -142,7 +139,8 @@ internal sealed partial class GameWindow
         for(int slot=0;slot<3;slot++){
             var anim=badges[slot];
             DrawIndicator(EquipmentDisplay.Stock(slot,selected,s.Ammo[slot],anim.Remaining>0,anim.X,anim.Y));
-            int remaining=slot==0?Math.Max(0,s.Shield*Cavern.TurnMs-(int)carry):0;
+            int remaining=slot!=0?0:s.Motion is {GuardMs:>0} m
+                ?m.GuardMs:Math.Max(0,s.Shield*Cavern.TurnMs-(int)carry);
             DrawIndicator(EquipmentDisplay.Bonus(slot,remaining,slot==0&&shieldPulse>0));
         }
         if(selected==3){
@@ -179,8 +177,8 @@ internal sealed partial class GameWindow
         bool preview=sample>=0;
         var map=preview?kit.Maps[sample].Data:customMap??kit.Maps[index].Data;
         var s=preview?new Cavern(map).S:game.S;
-        var grid=map.Cells;
-        Point Location(int i,int kind)=>preview?new(80*(i%s.Width),80*(i/s.Width)):Interpolate(i,kind,blend);
+        var grid=s.ImportedLayers??map.Cells;
+        Point Location(int i,int kind)=>preview?new(80*(i%s.Width),80*(i/s.Width)):GridPosition(i,kind);
         Point player=Location(s.Hero,0);
         int cx=preview?player.X-360:camera.Left;
         int cy=preview?player.Y-260:camera.Top;
@@ -199,11 +197,38 @@ internal sealed partial class GameWindow
                 int cell=l==2?s.Ground[i]:grid[5*i+l];
                 if(cell==255)continue;
                 var surface=Material(cell);
+                if(!preview&&SurfaceCycle.Animated(cell)){
+                    int phase=game.SurfaceFrame(i*5+l);
+                    // The pipe strips are contiguous. Flickering surfaces
+                    // alternate between two poses, including the slow beacon.
+                    surface.Frame+=cell switch{
+                        >=84=>phase%2,
+                        75=>phase is 3 or 6 or 8?1:0,
+                        46=>phase-1,
+                        _=>phase
+                    };
+                }
                 kit.Stamp(g,surface.Family,surface.Frame,x*80-cx+4*shift+(pass==0?20:0),y*80-cy+shift*2-(pass==0?10:0));
             }
             if(pass==0)continue;
             int id=s.Item[i];
             if(id<0||id==40&&s.Grenades?.Occupies(i)==true||id==26&&s.Bombs?.HasCharge(i)==true)continue;
+            if(!preview&&id is 5 or 6 or 13 or 17&&game.MovingObject(i) is {} h){
+                int hx=i%s.Width*80-cx+h.OffsetX(s.Width)/4;
+                int hy=i/s.Width*80-cy+h.OffsetY(s.Width)/4;
+                if(id==6)kit.DrawObject(g,id,0,s.Heading[i],hx,hy,false);
+                else kit.Stamp(g,id==5?"ObjsBottle":id==17?"Weight":"ObjMine",h.Image,hx,hy);
+                continue;
+            }
+            if(!preview&&id is 10 or 11&&game.ShaftMotion(i) is {} shaft){
+                if(shaft.Underlay>=0)kit.DrawObject(g,shaft.Underlay,time,shaft.UnderHeading,x*80-cx,y*80-cy,false);
+                kit.DrawShaft(g,shaft,x*80-cx+shaft.OffsetX(s.Width)/4,y*80-cy+shaft.OffsetY(s.Width)/4);
+                continue;
+            }
+            if(!preview&&id==8&&s.Spores?.Find(spore=>spore.Cell==i) is {} growth){
+                kit.Stamp(g,"ObjBio",growth.Image,x*80-cx+growth.OffsetX/4,y*80-cy+growth.OffsetY/4);
+                continue;
+            }
             var p=Location(i,id);
             kit.DrawObject(g,id,time,s.Heading[i],p.X-cx,p.Y-cy,s.Rolling[i]);
             if(s.Fuse[i]>0)kit.Digits(g,s.Fuse[i],p.X-cx+30,p.Y-cy+17,1);
@@ -232,15 +257,20 @@ internal sealed partial class GameWindow
                 kit.Stamp(g,"ObjsFBall",jet.Image,x,y);
             }
         }
+        if(!preview&&s.Entrance is { } entry)
+            kit.Stamp(g,"ObjDoor",entry.Image,entry.Cell%s.Width*80-cx,entry.Cell/s.Width*80-cy);
+        if(!preview&&s.Motion is {DoorCell:>=0} door)
+            kit.Stamp(g,"ObjGate",door.DoorImage,door.DoorCell%s.Width*80-cx,door.DoorCell/s.Width*80-cy);
         if(s.Shield>0){
             using var ring=new Pen(Color.FromArgb(188,152,243,255),3f);
             g.DrawEllipse(ring,player.X-cx-4,player.Y-cy-5,87,87);
         }
-        if(s.Stun==0||time%4!=0){
-            int pose=preview?new PlayerClip(s.Facing,Unsupported(s,s.Hero)).Pose(0):protagonist.Image;
+        if((preview||s.Motion?.Stage is not (58 or 60))&&(s.Stun==0||time%4!=0)){
+            int pose=preview?new PlayerClip(s.Facing,Unsupported(s,s.Hero)).Pose(0):shieldPulse>0&&protagonist.Clip.Id==25?protagonist.Image:s.Motion?.Image??protagonist.Image;
             if(s.Grenades is {Busy:true} cast)pose=cast.Clip.Pose((int)cast.Phase);
             if(s.Spray is {Busy:true} firing)pose=firing.Clip.Pose((int)firing.Phase);
             if(s.Bombs is {Busy:true} arming)pose=arming.Clip.Pose((int)arming.Phase);
+            if(!preview&&s.Motion is {Dying:true} fallen)pose=fallen.Image;
             kit.Stamp(g,"Player",pose,player.X-cx,player.Y-cy);
         }
         if(preview)return;
@@ -267,6 +297,9 @@ internal sealed partial class GameWindow
 
 internal sealed partial class Library
 {
+    internal void DrawShaft(Graphics g,ShaftActor actor,int x,int y){
+        if(Family(BoardEditor.Art(actor.Kind)) is {} family)Stamp(g,family,actor.Image,x,y);
+    }
     internal void DrawObject(Graphics g,int kind,int frame,int direction,int x,int y,bool moving){
         string? family=kind switch{
             2=>"ObjsEat2",3=>"ObjsEat3",5=>"ObjsBottle",13=>"ObjMine",17=>"Weight",
@@ -276,7 +309,7 @@ internal sealed partial class Library
         };
         if(family==null)return;
         int pose=kind switch{
-            9=>1,18=>18,12=>frame%6,
+            9=>1,18=>18,12=>frame%6,24=>HeroMotion.OpenGateImage,
             10=>(direction switch{0=>16,2=>6,_=>26})+frame%6,
             11=>(direction switch{0=>32,1=>42,2=>22,_=>12})+frame%6,
             >=31 and <=33=>3+18*(kind-31)+frame%6,34=>62+frame%6,39=>85+frame%6,

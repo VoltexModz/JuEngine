@@ -21,7 +21,7 @@ static class Program
             if(form.ShowDialog()!=DialogResult.OK || form.Output==null)return 0;
             var runtime=Option("--runtime")??Environment.GetEnvironmentVariable("JU_LAB_RUNTIME");
             if(!File.Exists(runtime)){
-                using var dlg=new OpenFileDialog{Title="JuEngine 0.8.6 auswählen",Filter="Ju Lab|JuLab.exe"};
+                using var dlg=new OpenFileDialog{Title="JuEngine 0.9.12 auswählen",Filter="Ju Lab|JuLab.exe"};
                 if(dlg.ShowDialog()!=DialogResult.OK)return 0;
                 runtime=dlg.FileName;
             }

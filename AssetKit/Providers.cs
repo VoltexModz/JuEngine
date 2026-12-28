@@ -19,6 +19,7 @@ public sealed class OriginalAssetProvider : IAssetProvider
     readonly Dictionary<string,ReadOnlyMemory<byte>> entries = new(StringComparer.OrdinalIgnoreCase);
     public AssetMode Mode => AssetMode.Original;
     public IEnumerable<string> ArchiveEntries => entries.Keys;
+    public string PackName {get;}
     public IReadOnlyList<string> Campaigns {get;}
     public byte[]? Find(Asset a)
     {
@@ -53,7 +54,10 @@ public sealed class OriginalAssetProvider : IAssetProvider
         if(entries.Count!=350)throw new InvalidDataException("Archive count");
         var index=entries.Keys.FirstOrDefault(x=>x.StartsWith("LevelList1.",StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidDataException("Level index");
-        Campaigns=Encoding.ASCII.GetString(entries[index].Span).Split(['\r','\n'],StringSplitOptions.RemoveEmptyEntries).Skip(2).ToArray();
+        var manifest=Encoding.ASCII.GetString(entries[index].Span).Split(['\r','\n'],StringSplitOptions.RemoveEmptyEntries);
+        if(manifest.Length<3||string.IsNullOrWhiteSpace(manifest[1]))throw new InvalidDataException("Level list");
+        PackName=manifest[1];
+        Campaigns=manifest.Skip(2).ToArray();
         if(Campaigns.Count==0||Campaigns.Any(key=>!entries.ContainsKey(key+".lvl")))throw new InvalidDataException("Levels");
     }
 }

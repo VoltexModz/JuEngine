@@ -38,7 +38,12 @@ internal static class Verification
             var level=LevelDocument.Decode(pack.Find(new(Resource.Campaign,name))!);
             int i=0;
             string line=Solve(level,i,pack.Mode==AssetMode.Original);
-            while(!line.Contains(";Sieg;")&&i<3)line=Solve(level,++i,pack.Mode==AssetMode.Original);
+            if(pack.Mode==AssetMode.Original){
+                foreach(int strategy in Enumerable.Range(1,63).Concat(new[]{64,69})){
+                    if(line.Contains(";Sieg;"))break;
+                    i=strategy;line=Solve(level,i,true);
+                }
+            }else while(!line.Contains(";Sieg;")&&i<3)line=Solve(level,++i,false);
             if(line!=Solve(level,i,pack.Mode==AssetMode.Original))throw new InvalidDataException("Nondeterministic "+name);
             if(line.Contains(";Sieg;"))wins++;
             report.Add(name+";"+line);

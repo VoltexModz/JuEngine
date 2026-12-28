@@ -14,7 +14,7 @@ public sealed class SprayTests
         var cells=Enumerable.Repeat((byte)255,width*7*5).ToArray();
         for(int p=0;p<width*7;p++)
             if(p%width==0||p%width==width-1||p/width is 0 or 4 or 6)cells[p*5+2]=0;
-        var board=new Cavern(new LevelDocument(width,7,cells,[new(0,width/2,3),new(10,1,1)]),archive);
+        var board=IsolatedRoom.Open(new LevelDocument(width,7,cells,[new(0,width/2,3)]),width+1,archive);
         board.S.Facing=2;
         board.S.Tool=1;
         board.S.Ammo=[8,stock,0];

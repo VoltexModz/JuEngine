@@ -45,8 +45,8 @@ internal sealed class TimeBombSystem(Cavern board)
     // 0x00410CB0 / 0x00412810. The two clips lock the action, not the ammo count.
     internal void Begin(){
         Field.Grenades??=GrenadeClock.Standing();
-        var c=Field.Bombs??=new(){EntryTime=Math.Max(0,1000-(Field.Turn-1)*Cavern.TurnMs)};
-        c.Starting=c.Busy=true;
+        var c=Field.Bombs??=new(){EntryTime=Field.Motion?.EntryWait??Math.Max(0,1000-(Field.Turn-1)*Cavern.TurnMs)};
+        c.Starting=Field.ImportedLayers==null;c.Busy=true;
         c.Lowering=false;
         c.ActorCell=-1;
         c.Air=Free(board.Next(Field.Hero,3));
@@ -54,7 +54,7 @@ internal sealed class TimeBombSystem(Cavern board)
         c.Period=c.Clip.Duration(Random.Draw());
     }
 
-    void Place(bool entryEnded){
+    internal void Place(bool entryEnded){
         var c=Clock;
         // 0x00411BDC: the end of the player entry timer also advances the active clip.
         if(!c.Starting)c.Phase=PlayerTrack.Progress(c.Phase,Step,c.Period);
@@ -80,8 +80,14 @@ internal sealed class TimeBombSystem(Cavern board)
         Random.Draw(); // inventory pulse
         board.AutoSelect();
         Field.Facing=3;
-        c.ActorCell=cell;
-        Stand(Free(board.Next(cell,3)),true);
+        // 0x00412810. Resume the actor on the placement tick. Its own
+        // motion clock now drives later transitions and loop sounds.
+        if(Field.ImportedLayers!=null&&Field.Motion is {} m){
+            board.EndImportedUse(m,56,3);
+        }else{
+            c.ActorCell=cell;
+            Stand(Free(board.Next(cell,3)),true);
+        }
     }
 
     void Stand(bool air,bool entering=false){
@@ -233,7 +239,7 @@ internal sealed class TimeBombSystem(Cavern board)
         }
         bool entryEnded=c.EntryTime>0&&c.EntryTime<=Step;
         c.EntryTime=Math.Max(0,c.EntryTime-Step);
-        if(c.Busy)Place(entryEnded);
+        if(c.Busy&&Field.ImportedLayers==null)Place(entryEnded);
         else if(c.ActorCell>=0)Support();
         for(int i=0;i<c.Nodes.Count;i++){
             var n=c.Nodes[i];
