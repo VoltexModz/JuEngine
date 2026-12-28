@@ -1,6 +1,6 @@
 # JuEngine für Beetle Ju (Beetle Bug)
 
-[**Windows-Version herunterladen**](https://github.com/VoltexModz/JuEngine/releases/download/v0.9.12/JuEngine-0.9.12-win-x64.zip) · [Steuerung und Hilfe](START.md)
+[**Windows-Version herunterladen**](https://github.com/VoltexModz/JuEngine/releases/download/v0.9.12/JuEngine-0.9.12-win-x64.zip) · [Steuerung und Hilfe](START.md) · [English quick start](QUICKSTART.en.md)
 
 Als Kind habe ich *Beetle Ju* ständig gespielt. Mit JuEngine wollte ich die Höhlen auf einem modernen PC wieder spielen und im Editor eigene Level bauen.
 
@@ -10,9 +10,7 @@ Als Kind habe ich *Beetle Ju* ständig gespielt. Mit JuEngine wollte ich die Hö
 2. Starte `JuLab.exe` für drei neue Level.
 3. Für die 36 Originallevel ziehst du deine eigene **`BeetleJu.stg`** auf `JuLab.exe`. Du kannst sie auch unter `assets/original/BeetleJu.stg` ablegen. Lass die Datei dabei unverändert.
 
-Mit **F2 → Paket wechseln** kannst du zwischen Original, Modern und Hybrid wechseln. Hybrid kombiniert die Originallevel mit der neuen Grafik. Original und Hybrid brauchen das kompatible Archiv aus deiner eigenen Spielinstallation.
-
-[English quick start](START.md#english-quick-start)
+Drücke im Hauptmenü **F2** und wähle **Paket wechseln** oder **Wechseln** neben dem aktuellen Modus. Hybrid kombiniert die Originallevel mit der neuen Grafik. Original und Hybrid brauchen das kompatible Archiv aus deiner eigenen Spielinstallation.
 
 ## Über das Projekt
 

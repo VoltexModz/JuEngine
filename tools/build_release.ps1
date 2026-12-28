@@ -28,7 +28,7 @@ if(Compare-Object $actual $expected){throw 'Unexpected modern asset'}
 if(@(Get-ChildItem -LiteralPath $folder -Recurse -File -Force).Count -ne $expected.Count+1){throw 'Unexpected release payload'}
 if(!(Test-Path -LiteralPath (Join-Path $folder 'JuLab.exe'))){throw 'Missing application'}
 $null=New-Item -ItemType Directory -Path "$folder/assets/original"
-foreach($doc in @('START.md','THIRD_PARTY.md','LICENSE')){
+foreach($doc in @('START.md','QUICKSTART.en.md','THIRD_PARTY.md','LICENSE')){
     Copy-Item -LiteralPath (Join-Path $root $doc) -Destination $folder
 }
 $runtime=(Get-Content -LiteralPath "$root/src/JuLab.Game/obj/project.assets.json" -Raw | ConvertFrom-Json)

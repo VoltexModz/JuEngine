@@ -1,5 +1,7 @@
 # JuEngine für Windows x64 · Beetle Ju
 
+[English quick start](QUICKSTART.en.md)
+
 Im Originalmodus kann ein kurzer Richtungstipp nur die Blickrichtung ändern. Zum Laufen die Taste halten. Auf einem Portal in Ruhe die Aktionstaste drücken, standardmäßig die Leertaste.
 
 Das Release vollständig entpacken und JuLab.exe doppelt anklicken. Die mitgelieferte .NET-Laufzeit genügt. Die Grafiken, Klänge und Karten müssen neben der EXE im Ordner assets bleiben.
@@ -10,7 +12,7 @@ Für Original und Hybrid brauchst du eine eigene, rechtmäßig erworbene Ausgabe
 
 Ziehe deine unveränderte **BeetleJu.stg** auf **JuLab.exe** oder in das offene Spiel. Für den automatischen Start kannst du sie auch unter `assets/original/BeetleJu.stg` oder neben der EXE ablegen. Du musst das Archiv weder entpacken noch umbenennen, wenn du es auf die Anwendung ziehst. Beim Wechsel im Fenster merkt sich JuEngine den lokalen Dateipfad. Eine gespeicherte Moduswahl kannst du mit F2 ändern.
 
-Wähle im Archivmenü **Spiel starten**, dann mit den Pfeiltasten die Karte und bestätige mit Enter. F1 öffnet dort das Lexikon. F2 öffnet die Optionen. **Paket wechseln** bietet Original, Hybrid und Modern. Fortschritt und Einstellungen bleiben je Modus getrennt.
+Wähle im Archivmenü **Spiel starten**, dann mit den Pfeiltasten die Karte und bestätige mit Enter. F1 öffnet dort das Lexikon. F2 öffnet die Optionen. Wähle im Originalmodus **Paket wechseln**. In Modern und Hybrid findest du **Wechseln** neben dem aktuellen Modus. Fortschritt und Einstellungen bleiben je Modus getrennt.
 
 Ohne Archiv startet **Modern** mit drei eigenen Höhlen. **Original** liest Grafiken, Klänge und 36 Karten aus deinem Archiv. **Hybrid** bietet diese Karten zusammen mit drei neuen Karten im modernen Stil. Für einen festen Startmodus verwende `--assets=original`, `--assets=hybrid` oder `--assets=modern`. Mit `--archive="D:\Spiele\BeetleJu.stg"` kannst du einen Dateipfad angeben.
 
@@ -44,7 +46,3 @@ Die Physik, Gegnerbewegungen, Balance und Zeitmessung gehören zur neuen öffent
 JuEngine ist ein unabhängiges Fanprojekt ohne Verbindung zu OXXO Media oder den damaligen Herausgebern von *Beetle Ju*. Den passenden Quellcode findest du beim [jeweiligen GitHub-Release](https://github.com/VoltexModz/JuEngine/releases).
 
 Copyright © 2026 VoltexModz. Für den eigenen Code und die mitgelieferten Inhalte in `assets/modern/` gilt die [GNU GPL, ausschließlich Version 3](LICENSE) (`GPL-3.0-only`). Deine eigenen Spieldateien sind davon ausgenommen. Die Lizenzen der Drittanbieter stehen in [THIRD_PARTY.md](THIRD_PARTY.md) und im Ordner `licenses`.
-
-## English quick start
-
-Download the Windows x64 ZIP from [Releases](https://github.com/VoltexModz/JuEngine/releases/latest) and extract the whole folder. Start `JuLab.exe` to play three new caves. For the 36 classic levels, drag your own compatible `BeetleJu.stg` onto `JuLab.exe` or put it in `assets/original/`. Keep the archive intact. Press F2 in the main menu to switch modes.
